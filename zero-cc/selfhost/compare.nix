@@ -1,6 +1,6 @@
 let
   bootstrap = import ./default.nix;
-  reference = import ../../zero;
+  reference = import ../../zero/tests;
 in builtins.derivation {
   name = "zero-independent-seed-comparison";
   system = "x86_64-linux";

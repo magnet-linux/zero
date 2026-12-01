@@ -23,8 +23,8 @@ to a writable directory before launching a shell.
 
 ## Build inputs
 
-`zero/seed` is the repository's precompiled, freestanding x86-64 Zero interpreter.
-It is 4,075 bytes and its SHA-256 is
+`zero/zero` is the repository's precompiled, freestanding x86-64 Zero interpreter.
+It is less than 4 KiB and its SHA-256 is
 `d83bae9beccc2e02dfe55edc4c2bf7ce902d863cb07767d0b2743818e021ca61`.
 Nix imports the project sources and verifies the unpacked upstream releases
 against the hashes in `sources.nix`. Fetching and unpacking are performed by
@@ -76,5 +76,5 @@ cat "$report"
 
 The optional comparison uses the zero package's pinned nixpkgs GCC 16.2.0
 and GNU ld 2.46. Both the independent and self-hosted builds must reproduce
-`zero/seed`. To verify only the independent rebuild, run
-`nix-build ./zero --no-out-link` from the repository root.
+`zero/zero`. To verify only the independent rebuild, run
+`nix-build ./zero/tests --no-out-link` from the repository root.

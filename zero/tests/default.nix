@@ -4,11 +4,11 @@ let
     nativeBuildInputs = [ pkgs.gnumake ];
     allowedReferences = [];
   } ''
-    cp ${./Makefile} Makefile
-    cp ${./zero.c} zero.c
-    cp ${./image.ld} image.ld
+    cp ${../Makefile} Makefile
+    cp ${../zero.c} zero.c
+    cp ${../image.ld} image.ld
     make rebuild-seed SEED_CC="${pkgs.gcc16.cc}/bin/gcc -B${pkgs.binutils-unwrapped}/bin/" LD=${pkgs.binutils-unwrapped}/bin/ld
-    cmp ${./seed} build/seed
-    cp build/seed "$out"
+    cmp ${../zero} build/zero
+    cp build/zero "$out"
   '';
 in seed

@@ -15,7 +15,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@1ca7d21a94afc7c957383a2d217460d980de4934 # v31.10.1
-      - name: Package both projects from the same commit
+      - name: Package all three projects from the same commit
         run: |
           version=0.0.0-dev.${GITHUB_SHA:0:12}
           if [[ $GITHUB_REF_TYPE == tag ]]; then version=${GITHUB_REF_NAME#v}; fi

@@ -3,7 +3,7 @@ let
   lib = [ ../../zero/lib/memory.zero ../../zero/lib/common.zero ];
   bundle = name: files: toFile (name + ".zero") (concatStringsSep "" (map readFile (lib ++ files)));
   src = mapAttrs bundle {
-    zeroc = [ ../../zero/zeroc/zeroc.zero ];
+    zeroc = [ ../../zeroc/zeroc.zero ];
     as = [ ../lib/elf.zero ../as/as.zero ];
     ld = [ ../lib/elf.zero ../lib/archive.zero ../ld/ld.zero ];
     ar = [ ../lib/elf.zero ../lib/archive.zero ../ar/ar.zero ];
@@ -13,7 +13,7 @@ let
     ];
     build = [ ./build.zero ];
   };
-  seed = builtins.path { path = ../../zero/seed; name = "zero-seed"; };
+  seed = builtins.path { path = ../../zero/zero; name = "zero-seed"; };
   derive = attrs: builtins.derivation ({
     system = "x86_64-linux";
     allowSubstitutes = false;
@@ -70,7 +70,7 @@ let
   final = root {
     name = "zero-selfhost-x86_64-linux";
     previous = gcc16;
-    recipes = [ ./rebuild.sh ../../zero/zero.c ../../zero/image.ld ../../zero/seed ./strip-sections.c ./smoke.zero ];
+    recipes = [ ./rebuild.sh ../../zero/zero.c ../../zero/image.ld ../../zero/zero ./strip-sections.c ./smoke.zero ];
     bundles = { inherit (src) zeroc as ld; };
     command = "/bin/sh /bootstrap/rebuild.sh";
   };

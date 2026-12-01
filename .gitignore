@@ -1,6 +1,7 @@
 __pycache__/
 /zero/build/
-/zero/zeroc/zeroc
+/zeroc/build/
+/zeroc/zeroc
 /zero-cc/build/
 /zero-cc/as/as
 /zero-cc/ar/ar

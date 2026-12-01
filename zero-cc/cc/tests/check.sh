@@ -75,4 +75,4 @@ check_frontend() {
 }
 
 check_frontend cc/cc
-check_frontend ../zero/seed build/cc1.zero
+check_frontend ../zero/zero build/cc1.zero

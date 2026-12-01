@@ -1,8 +1,8 @@
 # Zero C toolchain
 
 This package contains the assembler, archiver, static linker and C compiler
-written in Zero. Extract the matching zero release alongside this directory.
-Run `make` here to build all six native tools, starting from `../zero/seed`.
+written in Zero. Extract the matching `zero` and `zeroc` releases alongside this directory.
+Run `make` here to build all six native tools, starting from `../zero/zero`.
 The native Zero compiler used in this build lives at `build/zeroc`.
 
 ## Compatibility

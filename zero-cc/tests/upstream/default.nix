@@ -1,5 +1,5 @@
 let
-  pkgs = import ../../../zero/nixpkgs.nix;
+  pkgs = import ../../../zero/tests/nixpkgs.nix;
   bootstrap = import ../../selfhost;
   inherit (bootstrap) tools musl;
   busyboxSrc = (import ../../selfhost/sources.nix)."busybox-1.38.0";

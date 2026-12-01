@@ -1,5 +1,5 @@
 # Build the native toolchain using only the sibling package's seed.
-SEED := ../zero/seed
+SEED := ../zero/zero
 COMPILER := build/zeroc
 LIB := ../zero/lib/memory.zero ../zero/lib/common.zero
 ELF := lib/elf.zero
@@ -12,7 +12,7 @@ all: $(TOOLS)
 build:
 	mkdir -p $@
 
-build/zeroc.zero: $(LIB) ../zero/zeroc/zeroc.zero
+build/zeroc.zero: $(LIB) ../zeroc/zeroc.zero
 build/as.zero: $(LIB) $(ELF) as/as.zero
 build/ar.zero: $(LIB) $(ELF) $(ARCHIVE) ar/ar.zero
 build/ld.zero: $(LIB) $(ELF) $(ARCHIVE) ld/ld.zero
@@ -66,7 +66,7 @@ check: all
 	sh as/tests/check.sh
 	sh ld/tests/check.sh
 	sh ar/tests/check.sh
-	cd ../zero && ZEROC=../zero-cc/build/zeroc ZERO_AS=../zero-cc/as/as ZERO_LD=../zero-cc/ld/ld sh zeroc/tests/check.sh
+	cd ../zeroc && ZEROC=../zero-cc/build/zeroc ZERO_AS=../zero-cc/as/as ZERO_LD=../zero-cc/ld/ld sh tests/check.sh
 	sh cc/tests/check.sh
 
 check-bootstrap: all

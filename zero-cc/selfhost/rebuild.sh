@@ -8,7 +8,7 @@ gcc -m64 -std=gnu11 -Oz -ffreestanding -fPIC -fno-stack-protector \
 ld -T /bootstrap/image.ld -o /usr/bin/zero interpreter.o
 gcc /bootstrap/strip-sections.c -o strip-sections
 ./strip-sections /usr/bin/zero
-cmp /bootstrap/seed /usr/bin/zero
+cmp /bootstrap/zero /usr/bin/zero
 test "$(/usr/bin/zero /bootstrap/smoke.zero)" = 42
 printf '%s\n' '#include <stdio.h>' 'int main(void) { return puts("musl") < 0; }' > hello.c
 gcc hello.c -o hello
