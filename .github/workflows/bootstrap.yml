@@ -1,0 +1,57 @@
+name: Bootstrap and release
+on:
+  schedule:
+    - cron: '17 3 * * 0'
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  bootstrap:
+    runs-on: ${{ vars.BOOTSTRAP_RUNNER || 'ubuntu-22.04' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@1ca7d21a94afc7c957383a2d217460d980de4934 # v31.10.1
+      - name: Package both projects from the same commit
+        run: |
+          version=0.0.0-dev.${GITHUB_SHA:0:12}
+          if [[ $GITHUB_REF_TYPE == tag ]]; then version=${GITHUB_REF_NAME#v}; fi
+          .github/package.sh "$version" dist
+      - name: Rebuild from the unpacked release assets
+        run: .github/test-archives.sh dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+        with:
+          name: tested-release
+          path: dist/
+          if-no-files-found: error
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: bootstrap
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: tested-release
+          path: dist
+      - run: cd dist && sha256sum --check --strict SHA256SUMS
+      - uses: actions/attest@c32b4b8b198b65d0bd9d63490e847ff7b53989d4 # v4.0.0
+        id: signature
+        with:
+          subject-path: dist/SHA256SUMS
+          create-storage-record: false
+      - name: Publish the tested archives and signed checksum manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.signature.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" dist/SHA256SUMS.sigstore.json
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes dist/*

@@ -4,7 +4,7 @@ t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 
 # Forward and mutually recursive calls share function records with repeated calls.
-result=$(zero/zero <<'EOF'
+result=$(./seed <<'EOF'
 (defun main ()
   (let i 0)
   (let sum 0)
@@ -20,7 +20,7 @@ EOF
 test "$result" = 172
 
 # Validation must resolve even a call in an untaken branch of an unused function.
-if zero/zero > /dev/null 2>"$t/error" <<'EOF'
+if ./seed > /dev/null 2>"$t/error" <<'EOF'
 (defun main () 42)
 (defun unused ()
   (if 1 0 (missing)))
@@ -28,5 +28,5 @@ EOF
 then exit 1; fi
 test "$(cat "$t/error")" = 'zero: line 3: unknown function'
 
-if printf '(defun main () 42 ; trailing comment' | zero/zero > /dev/null 2>"$t/error"; then exit 1; fi
+if printf '(defun main () 42 ; trailing comment' | ./seed > /dev/null 2>"$t/error"; then exit 1; fi
 test "$(cat "$t/error")" = 'zero: line 1: unbalanced parentheses'

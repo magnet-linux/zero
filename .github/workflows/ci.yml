@@ -1,0 +1,29 @@
+name: Packages
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  zero:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@1ca7d21a94afc7c957383a2d217460d980de4934 # v31.10.1
+      - name: Independently reproduce the committed executable
+        run: |
+          reference=$(nix-build ./zero --no-out-link)
+          test "$(git ls-tree HEAD zero/seed | cut -d' ' -f1)" = 100755
+          git show HEAD:zero/seed | cmp - "$reference"
+      - run: nix-shell zero/shell.nix --run 'make -C zero check'
+  zero-cc:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@1ca7d21a94afc7c957383a2d217460d980de4934 # v31.10.1
+      - run: nix-shell zero/shell.nix --run 'make -C zero-cc check check-bootstrap'
