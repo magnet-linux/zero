@@ -1,4 +1,4 @@
-# bootstrap4
+# Zero
 
 Two packages bootstrap an x86-64 Linux system from a 4,075-byte interpreter.
 
@@ -50,7 +50,7 @@ To test a candidate locally from a commit containing both packages:
 Consumers can verify the manifest and archives in their download directory:
 
 ```sh
-gh attestation verify SHA256SUMS --repo magnet-linux/bootstrap4 --bundle SHA256SUMS.sigstore.json
+gh attestation verify SHA256SUMS --repo magnet-linux/zero --bundle SHA256SUMS.sigstore.json
 sha256sum --check --strict SHA256SUMS
 tar -xzf zero-0.1.0.tar.gz
 tar -xzf zero-cc-0.1.0.tar.gz
