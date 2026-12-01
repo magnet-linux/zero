@@ -1,0 +1,11 @@
+/build/
+__pycache__/
+/zero/zero
+/zero/build/
+/zeroc/build/
+/as/as
+/ld/ld
+/ar/ar
+/zeroc/zeroc
+/cc/cc
+/cc/cc1

@@ -1,0 +1,8 @@
+; mov eax, 'A' followed by ret.
+(defasm capital () 184 'A' 0 0 0 195)
+(defun main ()
+  (let plain (and (= (capital) 65) (= (-'9''0') 9)))
+  (let escaped (and (= '\n' 10) (and (= '\r' 13) (and (= '\t' 9) (= '\0' 0)))))
+  (let quotes (and (= '\'' 39) (and (= '"' 34) (and (= '\"' 34) (= '\\' 92)))))
+  (let delimiters (and (= ';' 59) (and (= '(' 40) (and (= ')' 41) (= ' ' 32)))))
+  (and plain (and escaped (and quotes delimiters))))
