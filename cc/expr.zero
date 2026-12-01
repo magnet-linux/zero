@@ -20,12 +20,13 @@
 (defun ternary (c test)
   (let a (expr c)) (expect c ":") (let b (conditional c))
   (let n (ast c "?:" (conditional_type c (field a 1) (field b 1)) test a)) (put n 4 b) n)
+(defun shift_operator (op) (or (equal op "<<") (equal op ">>")))
 (defun prec (op)
   (if (equal op "||") 1 (if (equal op "&&") 2
   (if (equal op "|") 3 (if (equal op "^") 4 (if (equal op "&") 5
   (if (or (equal op "==") (equal op "!=")) 6
   (if (or (equal op "<") (or (equal op ">") (or (equal op "<=") (equal op ">=")))) 7
-  (if (or (equal op "<<") (equal op ">>")) 8
+  (if (shift_operator op) 8
   (if (or (equal op "+") (equal op "-")) 9
   (if (or (equal op "*") (or (equal op "/") (equal op "%"))) 10 0)))))))))))
 (defun binary_expr (c min)
@@ -35,6 +36,21 @@
     (set n (binary_node c op n rhs)) (set level (prec (text_of (cur c)))))
   n)
 (defun binary_node (c op a b)
+  (if (shift_operator op) (shift_node c op a b) (arithmetic_node c op a b)))
+; Shift operands undergo independent integer promotions. Keep the count's
+; promoted type in the auxiliary field for folding and instruction selection.
+(defun shift_node (c op a b)
+  (let n (ast c op (shift_type c a) a b))
+  (put n 4 (shift_type c b)) n)
+(defun shift_type (c operand)
+  (let ty (field operand 1))
+  (if (= (load ty) 2) 0 (diagnostic (cur c) "shift requires integer operands"))
+  (let member (field operand 6))
+  (let width (if member (- (field member 4) 1) 0))
+  (if (and (< 0 width) (< width 33))
+    (integer_type c 4 (and (= width 32) (field ty 5)))
+    (unary_promotion c ty)))
+(defun arithmetic_node (c op a b)
   (let ta (field a 1)) (let tb (field b 1))
   (let ty (arithmetic_type c ta tb))
   (if (< (field ty 1) 4) (set ty (integer_type c 4 0)) 0)
@@ -152,10 +168,12 @@
     (store cursor (+ (load cursor) 1)) (set v (+ (shl v 6) (and k 63))) (set count (- count 1)))
   v)
 (defun decode_char (s)
-  (let cursor (alloc 1)) (store cursor (+ s 1)) (let v 0)
+  (let cursor (alloc 1))
+  (defer (free cursor))
+  (store cursor (+ s 1)) (let v 0)
   (while (= 0 (= (byte (load cursor) 0) 39))
     (set v (or (shl v 8) (read_unit cursor 0))))
-  (free cursor) v)
+  v)
 (defun literal_width (c first)
   (let width (string_width first)) (let t (cur c))
   (while (string_width (text_of t))
@@ -225,7 +243,8 @@
 (defun const_binary (c op n)
   (if (if (field n 2) (field n 3) 0) 0 (nonconstant c op))
   (let ty (calculation_type c n))
-  (let a (constant_cast ty (const_eval c (field n 2)))) (let b (constant_cast ty (const_eval c (field n 3))))
+  (let a (constant_cast ty (const_eval c (field n 2))))
+  (let b (constant_cast (rhs_calculation_type n ty) (const_eval c (field n 3))))
   (if (equal op "+") (+ a b) (if (equal op "-") (- a b) (if (equal op "*") (mul a b)
   (if (equal op "|") (or a b) (if (equal op "&") (and a b) (if (equal op "^") (xor a b)
   (if (equal op "<<") (shl a b)

@@ -28,6 +28,7 @@ keywords:
     keyword K_DEFUN, "defun"
     keyword K_DEFASM, "defasm"
     keyword K_LET, "let"
+    keyword K_DEFER, "defer"
     keyword K_SET, "set"
     keyword K_IF, "if"
     keyword K_WHILE, "while"
@@ -648,6 +649,8 @@ run_body:
 
 # Evaluate a nonempty body, updating the binding list at r13.
 statements:
+    push 0                        # end of this scope's deferred expressions
+.Lstatement:
     mov rax, [r14+N_LINE]
     mov [rbx+error_line], rax
     cmp qword ptr [r14+N_TEXT], 0
@@ -655,6 +658,8 @@ statements:
     mov r15, [r14+N_CHILD]
     test r15, r15
     jz .Lbody_expr
+    cmp qword ptr [r15+N_TEXT], K_DEFER
+    je .Ldefer
     cmp qword ptr [r15+N_TEXT], K_LET
     jne .Lbody_expr
     mov r15, [r15+N_NEXT]
@@ -672,6 +677,23 @@ statements:
     call bind_value
     mov rax, [rax+B_VALUE]        # let evaluates to the bound word
     jmp .Lbody_next
+.Ldefer:
+    mov rdi, [r15+N_NEXT]
+    test rdi, rdi
+    jz bad_arity
+    cmp qword ptr [rdi+N_NEXT], 0
+    jne bad_arity
+    cmp byte ptr [rbx+checking], 0
+    jne .Lcheck_defer
+    push [r13]                    # capture visible bindings, retaining their live values
+    push rdi
+    jmp .Ldefer_registered
+.Lcheck_defer:
+    mov rsi, r13
+    call eval
+.Ldefer_registered:
+    xor eax, eax                  # a final defer statement gives the scope value zero
+    jmp .Lbody_next
 .Lbody_expr:
     mov rdi, r14
     mov rsi, r13
@@ -679,7 +701,18 @@ statements:
 .Lbody_next:
     mov r14, [r14+N_NEXT]
     test r14, r14
-    jnz statements
+    jnz .Lstatement
+    mov r15, rax                  # cleanups cannot replace the body's result
+.Lrun_deferred:
+    pop rdi
+    test rdi, rdi
+    jz .Lstatements_done
+    mov rsi, rsp                  # saved binding-list head for this expression
+    call eval
+    add rsp, 8
+    jmp .Lrun_deferred
+.Lstatements_done:
+    mov rax, r15
     ret
 
 # Evaluate a block and restore its outer bindings, retaining the last value.

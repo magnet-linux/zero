@@ -19,3 +19,53 @@ ${CC:-cc} -no-pie "$work/abi.o" cc/tests/abi-main.c -o "$work/host-caller"
 "$work/host-caller"
 ${CC:-cc} -no-pie "$work/caller.o" cc/tests/abi.c -o "$work/zero-caller"
 "$work/zero-caller"
+
+cat > "$work/first.h" <<'EOF'
+#define FIRST 40
+EOF
+cat > "$work/second.h" <<'EOF'
+#ifndef FIRST
+#error forced headers out of order
+#endif
+#define ANSWER (FIRST + 2)
+EOF
+cat > "$work/comments.c" <<'EOF'
+#define STRING(x) #x
+STRING(a/**/b)
+STRING(a/**//**/b+c)
+STRING(a/* across
+lines */b)
+STRING(a// comment
+b)
+#define OBJECT/**/(x)
+STRING(OBJECT)
+OBJECT
+ANSWER
+EOF
+cat > "$work/expected" <<'EOF'
+"a b" "a b+c" "a b" "a b" "OBJECT" ( x ) ( 40 + 2 )
+EOF
+cat > "$work/bad-va.c" <<'EOF'
+void variadic(int n, ...) {}
+void fixed(int n) { __builtin_va_list ap; __builtin_va_start(ap, n); }
+EOF
+
+check_frontend() {
+    "$@" -S cc/tests/shifts.c -o "$work/shifts.s"
+    cc/cc -nostdlib cc/tests/entry.s "$work/shifts.s" -o "$work/shifts"
+    status=0
+    "$work/shifts" || status=$?
+    test "$status" = 42
+
+    "$@" -E -I "$work" -include first.h -include second.h -MMD \
+        -MT test.o -MF "$work/test.d" "$work/comments.c" -o "$work/preprocessed"
+    actual=$(tr '\n' ' ' < "$work/preprocessed" | sed 's/^ *//;s/ *$//')
+    test "$actual" = "$(cat "$work/expected")"
+    grep -Fqx "test.o: $work/comments.c $work/first.h $work/second.h" "$work/test.d"
+
+    if "$@" -S "$work/bad-va.c" -o "$work/bad-va.s" 2>"$work/diagnostic"; then exit 1; fi
+    grep -q 'va_start in non-variadic function' "$work/diagnostic"
+}
+
+check_frontend cc/cc
+check_frontend zero/zero build/cc1.zero

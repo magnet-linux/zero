@@ -62,6 +62,32 @@ compile_program() {
     as/as -o "$t/test.o" "$t/test.s"
     ld/ld -o "$t/test" "$t/test.o"
 }
+cat lib/memory.zero zeroc/tests/defer.zero > "$t/defer.zero"
+compile_program "$t/defer.zero"
+test "$(zero/zero "$t/defer.zero")" = 1
+test "$("$t/test")" = 1
+for bad in '(defun main () (defer))' '(defun main () (defer 1 2))' \
+           '(defun main () (+ 1 (defer 2)))' '(defun defer () 1) (defun main () 0)' \
+           '(defun main () (defer later) (let later 42))' \
+           '(defun main () (if 0 (do (defer (missing)) 42) 0))'; do
+    for reader in zero/zero zeroc/zeroc; do
+        if printf '%s\n' "$bad" | "$reader" > /dev/null 2>&1; then exit 1; fi
+    done
+done
+
+# Reaching a fatal error bypasses a pending stderr write.
+cat lib/memory.zero - > "$t/abort.zero" <<'EOF'
+(defun main () (defer (write_all 2 "cleanup" 7)) (udiv 1 0))
+EOF
+compile_program "$t/abort.zero"
+check_abort() {
+    if "$@" > /dev/null 2>"$t/err"; then exit 1; fi
+    grep -q 'division by zero' "$t/err"
+    if grep -q 'cleanup' "$t/err"; then exit 1; fi
+}
+check_abort zero/zero "$t/abort.zero"
+check_abort "$t/test"
+
 p=zeroc/tests/blocks.zero
 compile_program "$p"
 test "$(zero/zero "$p" A)" = 103

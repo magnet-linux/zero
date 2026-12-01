@@ -16,6 +16,21 @@ the last value. A `let` inside `do` is local to that block. A `set` can
 update an enclosing binding. For example, `(if ready (do (send p) 1) 0)`
 calls `send` and returns 1 when `ready` is nonzero.
 
+`(defer expr)` is a statement in a function body, a `do` block, or a
+`while` body. On normal exit the scope saves its result, then evaluates its
+deferred expressions in reverse order. A loop runs its cleanups at the end
+of each iteration. Names in `expr` refer to bindings visible at the
+`defer` statement, and their values are read when cleanup runs. A final
+`defer` statement gives the scope a result of zero. Fatal errors and direct
+process exits bypass cleanup.
+
+```lisp
+(defun read_file (path)
+  (let fd (open_input path))
+  (defer (system3 3 fd 0 0))
+  (read_fd fd))
+```
+
 `(argv i)` borrows a NUL-terminated string for the lifetime of the process.
 Repeated access to the same index returns the same pointer. Treat the string
 as read-only. To get storage you can modify and free, use `(slice s (length s))`

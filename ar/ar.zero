@@ -112,8 +112,7 @@
     (if (= (argc) 3) (show_all (load root) action) 0))
   (success))
 (defun load_members (fd)
-  (let b (read_fd fd))
-  (system3 3 fd 0 0)
+  (let b (read_and_close fd))
   (ar_members (data b) (size b)))
 (defun show_all (m action) (while m (show_member m action) (set m (load m))))
 

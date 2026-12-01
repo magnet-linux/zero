@@ -244,10 +244,11 @@
   (let path 0)
   (while (if dirs (= path 0) 0)
     (let b (buffer))
+    (defer (free b))              ; a matching path outlives the search
     (emit b (load dirs)) (emit b "/lib") (emit b name) (emit b ".a")
     (let fd (system3 2 (data b) 0 0))
-    (if (< fd 0) 0 (set path (data b)))
-    (if (< fd 0) 0 (system3 3 fd 0 0))
+    (if (< fd 0) (free (data b))
+      (do (system3 3 fd 0 0) (set path (data b))))
     (set dirs (field dirs 1)))
   (if path (add_input c path) (die name)))
 (defun main ()
