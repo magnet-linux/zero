@@ -1,63 +1,40 @@
 # Zero
 
-Two packages bootstrap an x86-64 Linux system from a 4,075-byte interpreter.
+Zero is a **4 KiB interpreter** for a small language. Its companion C compiler,
+**zero-cc**, is written in that language. Together they can build a modern
+Linux software system from source, including GCC, the GNU C and C++ compiler.
 
-| Package | Contents |
-| --- | --- |
-| [zero](zero/README.md) | The executable seed, its freestanding C source, core Zero libraries, and the Zero compiler `zeroc` |
-| [zero-cc](zero-cc/README.md) | The C compiler and frontend, assembler, archiver, static linker, ELF and archive libraries, and the Nix self-host build |
+## From seed to GCC
 
-```sh
-echo "(defun main () (+ 40 2))" | zero/seed
-make
-make check check-bootstrap
+The seed is a single 4,075-byte program that runs on x86-64 Linux. It runs the
+Zero code that builds the first compilers. Each stage then builds the next one.
+
+```mermaid
+flowchart TD
+    seed["Zero interpreter · 4,075 bytes"] --> cc["zero-cc and build tools"]
+    cc --> system["musl C library and BusyBox shell"]
+    system --> first["GCC 4.7"]
+    first --> next["GCC 9.5"]
+    next --> modern["GCC 16.2"]
 ```
 
-`make` starts from the packaged seed and builds the native tools under
-`zero-cc/`. The tests also use a host C compiler and GNU binutils.
-For the pinned development environment, run `nix-shell zero/shell.nix`.
+The final GCC rebuilds the interpreter from its C source. The build checks
+that all 4,075 bytes match the original seed.
 
-## Verify the seed
+## Try it
 
-```sh
-reference=$(nix-build zero --no-out-link)
-git show HEAD:zero/seed | cmp - "$reference"
-nix-build zero-cc/selfhost/compare.nix --no-out-link
-```
-
-The first check compares the Git blob with an independent nixpkgs GCC 16.2.0
-build. The second starts from the packaged seed, builds musl, BusyBox and GCC,
-then requires the self-hosted compiler to reproduce the same bytes. The seed's
-SHA-256 is `d83bae9beccc2e02dfe55edc4c2bf7ce902d863cb07767d0b2743818e021ca61`.
-See the [bootstrap instructions](zero-cc/selfhost/README.md) for intermediate stages.
-
-## Magnet Linux releases
-
-A single `vMAJOR.MINOR.PATCH` tag versions both packages. The release workflow
-archives the tag's commit, unpacks the candidate tarballs together in a fresh
-directory, and runs both test suites and the full bootstrap there. After those
-checks pass, it publishes `zero-VERSION.tar.gz`, `zero-cc-VERSION.tar.gz`,
-`SHA256SUMS`, and a Sigstore attestation of that manifest. Extracting both
-archives into one directory gives the sibling paths the build expects.
-
-To test a candidate locally from a commit containing both packages:
+On x86-64 Linux, run the seed straight from the checkout. This prints `42`.
 
 ```sh
-.github/package.sh 0.1.0 dist
-.github/test-archives.sh dist
+echo '(defun main () (+ 40 2))' | ./zero/seed
 ```
 
-Consumers can verify the manifest and archives in their download directory:
+To build the whole system with Nix, run this from the same checkout.
 
 ```sh
-gh attestation verify SHA256SUMS --repo magnet-linux/zero --bundle SHA256SUMS.sigstore.json
-sha256sum --check --strict SHA256SUMS
-tar -xzf zero-0.1.0.tar.gz
-tar -xzf zero-cc-0.1.0.tar.gz
-make -C zero-cc
+nix-build ./zero-cc/selfhost
 ```
 
-GitHub Actions checks both packages on pull requests and pushes to `main`.
-The full bootstrap also runs weekly and on manual dispatch. Set the repository
-variable `BOOTSTRAP_RUNNER` to select an x86-64 Linux runner with Nix sandboxing,
-user and mount namespaces, and enough disk space for three GCC builds.
+The [bootstrap guide](zero-cc/selfhost/README.md) shows how to run the GCC you
+just built. You can also explore the [interpreter](zero/README.md), the
+[C compiler](zero-cc/README.md), and the [release instructions](.github/RELEASING.md).
