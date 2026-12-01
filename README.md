@@ -1,7 +1,7 @@
 # Zero
 
-Zero is a word-oriented language for x86-64 Linux. The assembly interpreter in
-`zero/` is the seed for the native tools written in Zero. Each tool has its own
+Zero is a word-oriented language for x86-64 Linux. The freestanding C interpreter
+in `zero/zero.c` is the seed for the native tools written in Zero. Each tool has its own
 `main` and tests. Shared Zero source lives in `lib/`.
 
 A character literal is an unsigned byte written in single quotes. It has the
@@ -53,9 +53,13 @@ zeroc/zeroc -o build/program.s build/program.zero
 
 ## Build and run
 
-Run `make` at the repository root. Building the seed from source uses GNU
-`as`, `ld`, and an `objcopy` with `--strip-section-headers` support. After
-that, the seed interprets the Zero tools to produce native executables.
+Run `make` at the repository root, or `make zero/zero` to build just the seed.
+The root Makefile compiles `zero/zero.c` with GCC and links it with GNU
+`ld -z nosectionheader` using `zero/image.ld`. The interpreter calls Linux
+directly and contains its own entry point. GCC 15.3 produces a 4,075-byte
+executable with the supplied flags. The build enforces a 4,095-byte maximum.
+Use `make SEED_CC=/path/to/gcc` to select the host GCC. The seed then interprets
+the Zero tools to produce native executables.
 
 ```sh
 echo '(defun main () (mul 6 7))' | zeroc/zeroc -o build/example.s
@@ -72,7 +76,7 @@ run `ar/ar rcs build/libexample.a build/example.o`.
 
 - **as** emits x86-64 ELF relocatable objects. Its GNU assembly subset covers
   the integer instructions used by the interpreter and compiler, Intel and
-  AT&T operands, labels, sections, data directives, includes, and the seed's
+  AT&T operands, labels, sections, data directives, includes, and the assembly interpreter's
   macros and conditional assembly. It also handles the x87 instructions and
   scalar SSE transfers used by the C compiler and musl.
 - **ld** produces static ELF executables from objects and ordinary archives.
@@ -112,7 +116,8 @@ files.
 
 ## Verify the bootstrap
 
-`make check` runs each tool's tests, including GNU interoperability checks and
-a rebuild of the seed interpreter within its 4,095-byte budget.
-`make check-bootstrap` rebuilds all four tools twice using the native Zero
-tools and compares the executables byte for byte.
+`make check` runs each tool's tests. The repository linker links the C seed
+object. The assembler also rebuilds the hand-written interpreter in
+`experiment/zero.s`. Both interpreters must produce identical assembly for
+`zeroc`. `make check-bootstrap` rebuilds `zeroc`, `as`, `ld`, `ar`, `cc`,
+and `cc1` twice and compares their executables byte for byte.

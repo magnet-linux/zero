@@ -7,11 +7,17 @@ compiler=zeroc/zeroc
 assembler=as/as
 linker=ld/ld
 for stage in "$t/one" "$t/two"; do
-    for tool in zeroc as ld ar; do
-        "$compiler" -o "$stage/$tool.s" "build/$tool.zero"
+    for tool in zeroc as ld ar cc cc1; do
+        expected="$tool/$tool"
+        set --
+        if [ "$tool" = cc1 ]; then
+            expected=cc/cc1
+            set -- --max-depth=8192
+        fi
+        "$compiler" "$@" -o "$stage/$tool.s" "build/$tool.zero"
         "$assembler" -o "$stage/$tool.o" "$stage/$tool.s"
         "$linker" -o "$stage/$tool" "$stage/$tool.o"
-        cmp "$tool/$tool" "$stage/$tool"
+        cmp "$expected" "$stage/$tool"
     done
     "$stage/ar" rcs "$stage/tools.a" "$stage/as.o" "$stage/ld.o"
     compiler="$stage/zeroc"
