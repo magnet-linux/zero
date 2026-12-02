@@ -18,10 +18,15 @@ flowchart TD
     system --> first["GCC 4.7"]
     first --> next["GCC 9.5"]
     next --> modern["GCC 16.2"]
+    modern -->|compiles| source["zero.c · interpreter source"]
+    source --> rebuilt["Rebuilt Zero interpreter"]
+    rebuilt -->|must match byte for byte| seed
+    seed -.->|disassemble| audit["Manual or AI-assisted audit of the seed's assembly"]
 ```
 
-The final GCC rebuilds the interpreter from its C source. The build checks
-that the rebuilt interpreter matches the original seed byte for byte.
+You can disassemble the tiny seed and review its instructions by hand or with
+AI assistance. To close the loop, GCC compiles [zero.c](zero/zero.c), and the
+build checks that the resulting interpreter matches the original seed byte for byte.
 
 ## Try it
 
@@ -41,3 +46,7 @@ The [bootstrap guide](zero-cc/selfhost/README.md) shows how to run the GCC you
 just built. Read the [Zero language specification](zero/spec.md) for the syntax,
 builtins, and execution rules. You can also explore the [interpreter](zero/README.md), the
 [Zero compiler](zeroc/README.md), the [C compiler](zero-cc/README.md), and the [release instructions](.github/RELEASING.md).
+
+## AI notice
+
+We used AI tools to write and review code in this project.
