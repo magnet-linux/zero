@@ -1,13 +1,12 @@
 let
   pkgs = import ../../../zero/tests/nixpkgs.nix;
-  bootstrap = import ../../selfhost;
-  inherit (bootstrap) tools musl;
-  busyboxSrc = (import ../../selfhost/sources.nix)."busybox-1.38.0";
-  ashConfig = import ../../selfhost/busybox-config.nix;
-  config = pkgs.writeText "busybox.config" (pkgs.lib.concatMapStringsSep "\n"
-    (key: "CONFIG_${key}=y") (ashConfig.enable ++ map
-      (name: { "[" = "TEST1"; sh = "SH_IS_ASH"; }.${name} or (pkgs.lib.toUpper name))
-      ashConfig.applets));
+  fixtures = import ./fixtures.nix { inherit pkgs; };
+  musl = fixtures.root;
+  tools = "${fixtures.root}/zero-tools";
+  busyboxSrc = "${fixtures.sources}/busybox-1.38.0";
+  config = pkgs.runCommand "busybox.config" {} ''
+    sed -n 's/^\(.*\)=1$/CONFIG_\1=y/p' ${../../../bootstrap/chroot/busybox.config} > "$out"
+  '';
   archive = url: sha256: builtins.fetchurl { inherit url sha256; };
   zlibSrc = archive "https://zlib.net/fossils/zlib-1.3.1.tar.gz"
     "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23";
@@ -51,12 +50,11 @@ let
       "$("$gcc" -print-file-name=crtbeginT.o)" "$@" -L"$lib" -Wl,--start-group \
       -lc -lgcc -lgcc_eh -Wl,--end-group "$("$gcc" -print-file-name=crtend.o)" "$lib/crtn.o"
   '';
-  gccBusybox = import ../../selfhost/busybox.nix {
-    inherit tools musl;
-    compiler = gccMusl;
-    source = busyboxSrc;
-    build = _: bootstrap.build "gcc-reference-busybox";
-  };
+  gccBusybox = pkgs.runCommand "gcc-reference-busybox" {} ''
+    mkdir "$out" "$TMPDIR/headers"
+    ${fixtures.root}/build busybox-test ${busyboxSrc} ${../../../bootstrap/chroot} \
+      "$TMPDIR/headers" ${gccMusl} ${musl} "$out/bin"
+  '';
 
   suite = reference: let
     label = if reference then "gcc" else "zero-cc";
@@ -122,7 +120,7 @@ let
         chmod -R u+w ash_test
         cd ash_test
         cp ${config} .config
-        ln -s ${if reference then gccBusybox else bootstrap.busybox}/bin/ash ash
+        ln -s ${if reference then gccBusybox else fixtures.root}/bin/ash ash
         if ! sh run-all ash-alias ash-getopts ash-comm ash-invert ash-parsing | tee "$out/tests.log"; then
           find . -name '*.fail' -print -exec cat {} \;
           exit 1

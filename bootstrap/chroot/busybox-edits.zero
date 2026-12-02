@@ -1,0 +1,49 @@
+; Rewrite unsupported GNU extensions in private source copies.
+(defun busybox_edits (bb changed)
+  (do
+    (let file "coreutils/cut.c") (let text (read_file (path (bb_src bb) file)))
+    (set text (replace_checked text "ltok ?: ntok" "ltok ? ltok : ntok"))
+    (patched_source bb changed file text))
+  (do
+    (let file "coreutils/du.c") (let text (read_file (path (bb_src bb) file)))
+    (set text (replace_checked text "if (ENABLE_FEATURE_CLEAN_UP)\n\t\treset_ino_dev_hashtable();" "#if ENABLE_FEATURE_CLEAN_UP\nreset_ino_dev_hashtable();\n#endif"))
+    (patched_source bb changed file text))
+  (do
+    (let file "editors/diff.c") (let text (read_file (path (bb_src bb) file)))
+    (set text (replace_checked text "off_t offset;\n\t};" "off_t offset;\n\t} location;"))
+    (set text (replace_checked text ".serial" ".location.serial"))
+    (set text (replace_checked text "->serial" "->location.serial"))
+    (set text (replace_checked text ".offset" ".location.offset"))
+    (patched_source bb changed file text))
+  (do
+    (let file "editors/sed.c") (let text (read_file (path (bb_src bb) file)))
+    (set text (replace_checked text "if (ENABLE_FEATURE_CLEAN_UP) atexit(sed_free_and_close_stuff);" "#if ENABLE_FEATURE_CLEAN_UP\natexit(sed_free_and_close_stuff);\n#endif"))
+    (patched_source bb changed file text))
+  (do
+    (let file "findutils/xargs.c") (let text (read_file (path (bb_src bb) file)))
+    (set text (replace_checked text "#define ISSPACE(a) ({ unsigned char xargs__isspace = (a) - 9; xargs__isspace == (' ' - 9) || xargs__isspace <= (13 - 9); })" "static inline int xargs__isspace_fn(int a) { unsigned char xargs__isspace = (a) - 9; return xargs__isspace == (' ' - 9) || xargs__isspace <= (13 - 9); }\n#define ISSPACE(a) xargs__isspace_fn(a)"))
+    (patched_source bb changed file text))
+  (do
+    (let file "include/libbb.h") (let text (read_file (path (bb_src bb) file)))
+    (set text (replace_checked text "#define isblank(a) ({ unsigned char bb__isblank = (a); bb__isblank == ' ' || bb__isblank == '\\t'; })" "static inline int bb__isblank_fn(int a) { unsigned char bb__isblank = (a); return bb__isblank == ' ' || bb__isblank == '\\t'; }\n#define isblank(a) bb__isblank_fn(a)"))
+    (set text (replace_checked text "#define iscntrl(a) ({ unsigned char bb__iscntrl = (a); bb__iscntrl < ' ' || bb__iscntrl == 0x7f; })" "static inline int bb__iscntrl_fn(int a) { unsigned char bb__iscntrl = (a); return bb__iscntrl < ' ' || bb__iscntrl == 0x7f; }\n#define iscntrl(a) bb__iscntrl_fn(a)"))
+    (set text (replace_checked text "#define isspace(a) ({ unsigned char bb__isspace = (a) - 9; bb__isspace == (' ' - 9) || bb__isspace <= (13 - 9); })" "static inline int bb__isspace_fn(int a) { unsigned char bb__isspace = (a) - 9; return bb__isspace == (' ' - 9) || bb__isspace <= (13 - 9); }\n#define isspace(a) bb__isspace_fn(a)"))
+    (patched_source bb changed file text))
+  (do
+    (let file "libbb/appletlib.c") (let text (read_file (path (bb_src bb) file)))
+    (set text (replace_checked text "if (re_execed_comm())\n\t\t\t\tset_task_comm(applet_name);" "#if ENABLE_FEATURE_SH_STANDALONE || ENABLE_FEATURE_PREFER_APPLETS || !BB_MMU\nif (re_execed_comm()) set_task_comm(applet_name);\n#endif"))
+    (patched_source bb changed file text))
+  (do
+    (let file "libbb/dump.c") (let text (read_file (path (bb_src bb) file)))
+    (set text (replace_checked text "#if defined(__i386__) || defined(__x86_64__)" "#if 0 /* use the upstream portable implementation */"))
+    (patched_source bb changed file text))
+  (do
+    (let file "shell/ash.c") (let text (read_file (path (bb_src bb) file)))
+    (set text (replace_checked text ", ##__VA_ARGS__ STRERROR_ERRNO" ", __VA_ARGS__ STRERROR_ERRNO"))
+    (set text (replace_checked text "ash_msg_and_raise_perror(\"can't set tty process group\")" "ash_msg_and_raise_error(\"can't set tty process group: \" STRERROR_FMT STRERROR_ERRNO)"))
+    (set text (replace_checked text "ash_msg_and_raise_perror(\"can't fork\")" "ash_msg_and_raise_error(\"can't fork: \" STRERROR_FMT STRERROR_ERRNO)"))
+    (set text (replace_checked text "ash_msg_and_raise_perror(\"can't create pipe\")" "ash_msg_and_raise_error(\"can't create pipe: \" STRERROR_FMT STRERROR_ERRNO)"))
+    (set text (replace_checked text "shellparam.optind = number(value) ?: 1;" "{ int n = number(value); shellparam.optind = n ? n : 1; }"))
+    (set text (replace_checked text "opt = prefix(opt, \"builtin\") ?: prefix(opt, \"func\");" "{ const char *p = prefix(opt, \"builtin\"); opt = p ? p : prefix(opt, \"func\"); }"))
+    (set text (replace_checked text "synstack->prev ?: alloca" "synstack->prev ? synstack->prev : alloca"))
+    (patched_source bb changed file text)))

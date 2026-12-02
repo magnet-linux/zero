@@ -13,6 +13,10 @@ all: rebuild-seed
 build:
 	mkdir -p $@
 
+# Optional starting interpreter for the convergence test inside the bootstrap root.
+build/host-zero: zero.c Makefile | build
+	$(CC) -m64 -std=gnu11 -Os -ffreestanding -fno-stack-protector -nostdlib -static -no-pie $< -o $@
+
 build/interpreter.o: zero.c Makefile | build
 	$(SEED_CC) $(SEED_CFLAGS) -c $< -o $@
 

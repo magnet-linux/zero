@@ -8,7 +8,7 @@ gcc -m64 -std=gnu11 -Oz -ffreestanding -fPIC -fno-stack-protector \
 ld -T /bootstrap/image.ld -o /usr/bin/zero interpreter.o
 gcc /bootstrap/strip-sections.c -o strip-sections
 ./strip-sections /usr/bin/zero
-cmp /bootstrap/zero /usr/bin/zero
+cmp /bootstrap/expected-zero /usr/bin/zero
 test "$(/usr/bin/zero /bootstrap/smoke.zero)" = 42
 printf '%s\n' '#include <stdio.h>' 'int main(void) { return puts("musl") < 0; }' > hello.c
 gcc hello.c -o hello
@@ -17,7 +17,7 @@ printf '%s\n' '#include <vector>' 'int main() { std::vector<int> v(2, 21); retur
 g++ hello.cc -o hello-cxx
 ./hello-cxx
 # Close the loop: the new interpreter must reconstruct the native compiler
-# produced by the original seed, including its ELF headers and machine code.
+# produced by the starting interpreter, including its ELF headers and machine code.
 /usr/bin/zero /bootstrap/zeroc.zero -o again.s /bootstrap/zeroc.zero
 /usr/bin/zero /bootstrap/as.zero -o again.o again.s
 /usr/bin/zero /bootstrap/ld.zero -o again again.o

@@ -1,0 +1,9 @@
+; Installed as /usr/bin/zero-root to launch commands in the completed root.
+
+(defun main ()
+  (if (< (argc) 4) (die "usage: zero-root run ROOT /absolute/command [args...]") 0)
+  (if (equal (argv 1) "run") 0 (die "usage: zero-root run ROOT /absolute/command [args...]"))
+  (isolate (argv 2)) (mount_kernel 0) (enter_root)
+  (let args (buffer)) (let i 3)
+  (while (< i (argc)) (arg args (argv i)) (set i (+ i 1)))
+  (exec_args args (environment "1")))

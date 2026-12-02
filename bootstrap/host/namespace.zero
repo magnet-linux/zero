@@ -1,0 +1,32 @@
+; Linux namespace setup for the initial build and for entering a finished root.
+
+(defasm system5 (nr a b c d e)
+  72 137 248 72 137 247 72 137 214 72 137 202 77 137 194 77 137 200 15 5 195)
+(defun map_id (file id)
+  (let b (buffer)) (emit b "0 ") (number b id) (emit b " 1\n") (save file b 384))
+(defun isolate (root)
+  (let uid (system3 102 0 0 0)) (let gid (system3 104 0 0 0))
+  ; CLONE_NEWNS | CLONE_NEWPID | CLONE_NEWNET. Map the calling user to UID/GID zero.
+  (let flags (or 131072 (or 536870912 1073741824)))
+  (let r (system3 272 (or flags 268435456) 0 0))
+  (if (= r 0) (do
+    (let b (buffer)) (emit b "deny") (save "/proc/self/setgroups" b 384)
+    (map_id "/proc/self/uid_map" uid) (map_id "/proc/self/gid_map" gid))
+    (if uid (checked r "unshare: enable unprivileged user namespaces or run with mount privileges")
+      (checked (system3 272 flags 0 0) "unshare mount, PID and network namespaces")))
+  ; The first child enters the PID namespace. Keep the caller's exit status.
+  (let pid (checked (system3 57 0 0 0) "fork into PID namespace"))
+  (if pid (do (let s (child_status pid))
+    (system3 60 (if (and s 127) (+ 128 (and s 127)) (shr s 8)) 0 0)) 0)
+  (checked (system5 165 0 "/" 0 278528 0) "private mount namespace")
+  (checked (system3 80 root 0 0) root))
+
+(defun mount_kernel (create)
+  ; Mount procfs for this PID namespace with readonly, nosuid, nodev and noexec.
+  (checked (system5 165 "proc" "proc" "proc" 15 0) "private procfs")
+  (device "null" create) (device "zero" create) (device "urandom" create) (device "random" create))
+(defun device (n create)
+  (let dst (path "dev" n)) (if create (save dst (buffer) 384) 0)
+  (checked (system5 165 (path "/dev" n) dst 0 4096 0) dst))
+(defun enter_root ()
+  (checked (system3 161 "." 0 0) "chroot") (checked (system3 80 "/" 0 0) "chdir"))

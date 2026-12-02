@@ -36,14 +36,17 @@ On x86-64 Linux, run the seed straight from the checkout. This prints `42`.
 echo '(defun main () (+ 40 2))' | ./zero/zero
 ```
 
-To build the whole system with Nix, run this from the same checkout.
+To bootstrap the whole system on x86-64 Linux, prepare the sources, then run
+the offline build from the same checkout. Use new directories for both paths.
 
 ```sh
-nix-build ./zero-cc/selfhost
+./bootstrap/prepare.sh ../zero-sources
+./zero/zero bootstrap/bootstrap.zero ../zero-sources ../zero-root 4
 ```
 
-The [bootstrap guide](zero-cc/selfhost/README.md) shows how to run the GCC you
-just built. Read the [Zero language specification](zero/spec.md) for the syntax,
+The [bootstrap guide](bootstrap/README.md) shows how to run the GCC you
+just built and how to reproduce the same seed starting with your host GCC.
+Read the [Zero language specification](zero/spec.md) for the syntax,
 builtins, and execution rules. You can also explore the [interpreter](zero/README.md), the
 [Zero compiler](zeroc/README.md), the [C compiler](zero-cc/README.md), and the [release instructions](.github/RELEASING.md).
 

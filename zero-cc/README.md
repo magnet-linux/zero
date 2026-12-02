@@ -46,7 +46,7 @@ repository linker and checks that the resulting interpreter compiles `zeroc`
 to the same assembly as the packaged seed. `make check-bootstrap` rebuilds `zeroc`, `as`, `ld`, `ar`, `cc`,
 and `cc1` twice and compares their executables byte for byte.
 
-The [self-host bootstrap](selfhost/README.md) builds musl, BusyBox and GCC.
+The [self-host bootstrap](../bootstrap/README.md) builds musl, BusyBox and GCC.
 
 ## Upstream C compatibility tests
 

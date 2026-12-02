@@ -26,5 +26,6 @@ make
 
 GitHub Actions checks the packages on pull requests and pushes to `main`.
 The full bootstrap also runs weekly and on manual dispatch. Set the repository
-variable `BOOTSTRAP_RUNNER` to select an x86-64 Linux runner with Nix sandboxing,
-user and mount namespaces, and enough disk space for three GCC builds.
+variable `BOOTSTRAP_RUNNER` to select an x86-64 Linux runner with user and mount
+namespaces and enough disk space for three GCC builds. CI uses Nix for the
+independent seed check and the package test environment.

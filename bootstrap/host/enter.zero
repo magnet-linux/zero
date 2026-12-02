@@ -1,0 +1,48 @@
+; Stage project inputs from the checkout, then exec the build program inside the new root.
+
+(defun mount_inputs (src dst)
+  (mkdir dst)
+  ; MS_BIND, then MS_REMOUNT | MS_BIND | MS_RDONLY | MS_NOSUID | MS_NODEV.
+  (checked (system5 165 src dst 0 4096 0) src)
+  (checked (system5 165 0 dst 0 4135 0) dst))
+
+(defun bundle (repo name files)
+  (let list (words (buffer) (join "zero/lib/memory.zero zero/lib/common.zero " files)))
+  (let b (buffer)) (defer (free_buffer b))
+  (let i 0) (while (< i (size list))
+    (let part (read_file (path repo (load (+ (data list) i))))) (append b (data part) (size part))
+    (free_buffer part) (set i (+ i 8)))
+  (save (join (path "bootstrap" name) ".zero") b 420))
+
+(defun project_sources (repo)
+  ; Keep running the interpreter that launched the build. The committed
+  ; executable is a separate, non-executable reference for the final comparison.
+  (mkdir "bootstrap")
+  (copy "/proc/self/exe" "bootstrap/zero")
+  (checked (system3 90 "bootstrap/zero" 365 0) "chmod starting interpreter")
+  (copy (path repo "zero/zero") "bootstrap/expected-zero")
+  (copy (path repo "zero/zero.c") "bootstrap/zero.c")
+  (copy (path repo "zero/image.ld") "bootstrap/image.ld")
+  (let extras (words (buffer) "busybox.config busybox.files busybox.applets build-tools.sh text-tools.sh gcc.sh gcc-4.7-time.sed rebuild.sh strip-sections.c smoke.zero system.sh"))
+  (let i 0) (while (< i (size extras)) (let n (load (+ (data extras) i)))
+    (copy (path (path repo "bootstrap/chroot") n) (path "bootstrap" n)) (set i (+ i 8)))
+  (bundle repo "build" "bootstrap/common.zero bootstrap/chroot/build.zero bootstrap/chroot/musl.zero bootstrap/chroot/busybox.zero bootstrap/chroot/busybox-edits.zero")
+  (bundle repo "zero-root" "bootstrap/common.zero bootstrap/host/namespace.zero bootstrap/host/run.zero")
+  (bundle repo "zeroc" "zeroc/zeroc.zero")
+  (bundle repo "as" "zero-cc/lib/elf.zero zero-cc/as/as.zero")
+  (bundle repo "ld" "zero-cc/lib/elf.zero zero-cc/lib/archive.zero zero-cc/ld/ld.zero")
+  (bundle repo "ar" "zero-cc/lib/elf.zero zero-cc/lib/archive.zero zero-cc/ar/ar.zero")
+  (bundle repo "cc" "zero-cc/cc/driver.zero")
+  (bundle repo "cc1" "zero-cc/cc/token.zero zero-cc/cc/preprocess.zero zero-cc/cc/types.zero zero-cc/cc/expr.zero zero-cc/cc/float.zero zero-cc/cc/complex.zero zero-cc/cc/codegen.zero zero-cc/cc/abi.zero zero-cc/cc/init.zero zero-cc/cc/asm.zero zero-cc/cc/cc.zero"))
+
+(defun main ()
+  (let sources (argv 1)) (let root (argv 2)) (let jobs (argv 3)) (let stage (argv 4))
+  (let cwd (alloc 512)) (checked (system3 79 cwd 4096 0) "getcwd")
+  (if (= (byte sources 0) '/') 0 (set sources (path cwd sources)))
+  (isolate root)
+  (checked (system3 87 "host.zero" 0 0) "remove temporary host program")
+  (project_sources cwd)
+  (mount_inputs sources "src")
+  (mkdir "proc") (mkdir "dev") (mount_kernel 1) (enter_root)
+  (let args (buffer)) (arg args "/bootstrap/zero") (arg args "/bootstrap/build.zero")
+  (arg args "tools") (arg args jobs) (arg args stage) (exec_args args 0))
