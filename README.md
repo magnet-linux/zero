@@ -28,6 +28,13 @@ You can disassemble the tiny seed and review its instructions by hand or with
 AI assistance. To close the loop, GCC compiles [zero.c](zero/zero.c), and the
 build checks that the resulting interpreter matches the original seed byte for byte.
 
+## Downloads
+
+[GitHub Releases](https://github.com/magnet-linux/zero/releases) provides the source
+tarball and three ready-to-run downloads for x86-64 Linux. Choose **zero-cc**
+for the small C compiler, **zero-busybox** for the shell and utilities, or
+**zero-gcc-musl** for the complete GCC development environment.
+
 ## Try it
 
 On x86-64 Linux, run the seed straight from the checkout. This prints `42`.
