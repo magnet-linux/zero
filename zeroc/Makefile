@@ -5,6 +5,9 @@ LIB := ../zero/lib/memory.zero ../zero/lib/common.zero
 .PHONY: all check clean
 all: zeroc
 
+# The executable seed is a tracked input. Suppress Make's implicit C link rule.
+$(SEED): ;
+
 build:
 	mkdir -p $@
 

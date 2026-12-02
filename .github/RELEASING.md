@@ -1,31 +1,30 @@
 # Magnet Linux releases
 
-A single `vMAJOR.MINOR.PATCH` tag versions all three packages. The release workflow
-archives the tag's commit, unpacks the candidate tarballs together in a fresh
-directory, and runs the package tests and the full bootstrap there. After those
-checks pass, it publishes `zero-VERSION.tar.gz`, `zeroc-VERSION.tar.gz`, `zero-cc-VERSION.tar.gz`,
-`SHA256SUMS`, and a Sigstore attestation of that manifest. Extracting all three
-archives into one directory gives the sibling paths the build expects.
+A `vMAJOR.MINOR.PATCH` tag versions the whole project. The release workflow
+creates `zero-VERSION.tar.gz` from that commit, including the executable seed
+at `zero/zero`. It runs the package tests and the full GCC bootstrap from a
+freshly unpacked copy. After those checks pass, it publishes the tested
+tarball, attests its digest, and puts its SHA-256 in the release notes.
 
-To test a candidate locally from a commit containing all three packages:
+To test a release candidate locally, run these commands from the repository root.
 
 ```sh
 .github/package.sh 0.1.0 dist
-.github/test-archives.sh dist
+.github/test-archives.sh dist/zero-0.1.0.tar.gz
 ```
 
-Consumers can verify the manifest and archives in their download directory:
+To verify and build a download, substitute the release version below. Compare
+the SHA-256 with the release notes.
 
 ```sh
-gh attestation verify SHA256SUMS --repo magnet-linux/zero --bundle SHA256SUMS.sigstore.json
-sha256sum --check --strict SHA256SUMS
+sha256sum zero-0.1.0.tar.gz
+gh attestation verify zero-0.1.0.tar.gz --repo magnet-linux/zero
 tar -xzf zero-0.1.0.tar.gz
-tar -xzf zeroc-0.1.0.tar.gz
-tar -xzf zero-cc-0.1.0.tar.gz
-make -C zero-cc
+cd zero-0.1.0
+make
 ```
 
-GitHub Actions checks all three packages on pull requests and pushes to `main`.
+GitHub Actions checks the packages on pull requests and pushes to `main`.
 The full bootstrap also runs weekly and on manual dispatch. Set the repository
 variable `BOOTSTRAP_RUNNER` to select an x86-64 Linux runner with Nix sandboxing,
 user and mount namespaces, and enough disk space for three GCC builds.

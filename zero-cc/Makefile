@@ -9,6 +9,9 @@ TOOLS := as/as ld/ld ar/ar $(COMPILER) cc/cc cc/cc1
 .PHONY: all check check-bootstrap clean
 all: $(TOOLS)
 
+# The executable seed is a tracked input. Suppress Make's implicit C link rule.
+$(SEED): ;
+
 build:
 	mkdir -p $@
 
