@@ -14,9 +14,36 @@ long evaluate(int scale, const struct point *p)
 static int opcode(unsigned direction)
 {
     switch (direction) {
+    case ~3U ... ~1U: return 4;
     case ~0: return 8;
     default: return 0;
     }
 }
 
-int answer(void) { return evaluate(2, points) + opcode(~0U); }
+static int signed_range(int value)
+{
+    switch (value) {
+    case -3 ... -1: return 1;
+    default: return 0;
+    }
+}
+
+struct operand {
+    char tag;
+    union {
+        unsigned raw;
+        struct { unsigned reg : 5, width : 3; };
+    };
+    int tail;
+};
+
+int answer(void)
+{
+    struct operand op = { .reg = 7, 3, .tail = 8 };
+    if (op.reg != 7 || op.width != 3 || op.tail != 8 || op.raw != 103)
+        return 1;
+    if (opcode(~3U) != 4 || opcode(~2U) != 4 || opcode(~1U) != 4 || opcode(~4U)) return 2;
+    if (signed_range(-4) || !signed_range(-3) || !signed_range(-2) ||
+        !signed_range(-1) || signed_range(0)) return 3;
+    return evaluate(2, points) + opcode(~0U);
+}

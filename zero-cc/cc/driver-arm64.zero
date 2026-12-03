@@ -1,0 +1,4 @@
+(defun version_string () "Zero C compiler (ARM64 Linux)\n")
+(defun cc1_path () "cc1-arm64")
+(defun as_path () "as-arm64")
+(defun ld_path () "ld-arm64")

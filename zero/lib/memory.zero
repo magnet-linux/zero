@@ -1,17 +1,3 @@
-; Standalone Linux x86-64 allocator. Failure reporting uses no heap storage.
-(defasm system3 (number a b c) 72 137 248 72 137 247 72 137 214 72 137 202 15 5 195)
-
-; mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0).
-(defasm map_anon (bytes)
-  72 137 254              ; mov rsi,rdi
-  49 255                  ; xor edi,edi
-  186 3 0 0 0             ; mov edx,3
-  65 186 34 0 0 0         ; mov r10d,34
-  73 199 192 255 255 255 255 ; mov r8,-1
-  69 49 201               ; xor r9d,r9d
-  184 9 0 0 0             ; mov eax,9
-  15 5 195)               ; syscall, ret
-
 ; The first word records the mapping length, including space for that word.
 (defun alloc (words)
   (if (shr words 60) (die "zero: invalid allocation size") 0)
@@ -23,19 +9,19 @@
 
 (defun free (p)
   (let base (- p 8))
-  (if (< (system3 11 base (load base) 0) 0) (die "zero: munmap failed") 0))
+  (if (< (sys_unmap base (load base)) 0) (die "zero: munmap failed") 0))
 
 (defun die (message)
   (write_all 2 message (length message))
   (write_all 2 "\n" 1)
-  (system3 60 1 0 0))
+  (sys_exit 1))
 (defun length (s)
   (let n 0)
   (while (byte s n) (set n (+ n 1)))
   n)
 (defun write_all (fd p n)
   (while n
-    (let k (system3 1 fd p n))
-    (if (= k -4) (set k 0) (if (< k 1) (system3 60 1 0 0) 0))
+    (let k (sys_write fd p n))
+    (if (= k -4) (set k 0) (if (< k 1) (sys_exit 1) 0))
     (set p (+ p k))
     (set n (- n k))))

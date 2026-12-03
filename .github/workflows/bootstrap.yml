@@ -38,9 +38,42 @@ jobs:
           path: dist/
           if-no-files-found: error
           compression-level: 0
+  bootstrap-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    outputs:
+      manifest_sha256: ${{ steps.test.outputs.manifest_sha256 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@1ca7d21a94afc7c957383a2d217460d980de4934 # v31.10.1
+      - name: Bootstrap ARM64 and test the release archives
+        id: test
+        run: |
+          if ! unshare --user --map-root-user --mount true; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          version=0.0.0-dev.${GITHUB_SHA:0:12}
+          if [[ $GITHUB_REF_TYPE == tag ]]; then version=${GITHUB_REF_NAME#v}; fi
+          .github/package.sh "$version" dist
+          .github/test-archives.sh "dist/zero-$version.tar.gz"
+          cd dist
+          archives=(*-arm64-linux.tar.gz)
+          test "${#archives[@]}" -eq 3
+          sha256sum "zero-$version.tar.gz" "${archives[@]}" > SHA256SUMS-arm64
+          echo "manifest_sha256=$(sha256sum SHA256SUMS-arm64 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tested-release-arm64
+          path: |
+            dist/*-arm64-linux.tar.gz
+            dist/SHA256SUMS-arm64
+          if-no-files-found: error
+          compression-level: 0
   publish:
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
-    needs: bootstrap
+    needs: [bootstrap, bootstrap-arm64]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -51,13 +84,22 @@ jobs:
         with:
           name: tested-release
           path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: tested-release-arm64
+          path: dist
       - name: Check the downloaded tarballs
         working-directory: dist
         env:
           EXPECTED_SHA256: ${{ needs.bootstrap.outputs.manifest_sha256 }}
+          ARM64_SHA256: ${{ needs.bootstrap-arm64.outputs.manifest_sha256 }}
         run: |
           printf '%s  SHA256SUMS\n' "$EXPECTED_SHA256" | sha256sum --check --strict
-          sha256sum --check --strict SHA256SUMS
+          printf '%s  SHA256SUMS-arm64\n' "$ARM64_SHA256" | sha256sum --check --strict
+          sha256sum --check --strict SHA256SUMS SHA256SUMS-arm64
+          archives=(*.tar.gz)
+          test "${#archives[@]}" -eq 7
+          sha256sum "${archives[@]}" > SHA256SUMS
       - uses: actions/attest@c32b4b8b198b65d0bd9d63490e847ff7b53989d4 # v4.0.0
         with:
           subject-checksums: dist/SHA256SUMS
@@ -67,15 +109,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo 'The source tarball contains the committed Zero seed, its source, and the bootstrap recipes.'
+            echo 'The source tarball contains both committed Zero seeds, the toolchain source, and the bootstrap recipes.'
             echo
-            echo 'Three binary distributions for x86-64 Linux were built and tested by this workflow.'
+            echo 'Each architecture built its own native toolchain from its Zero seed. ARM64 uses Linaro GCC 4.7 to reach GCC 9.5 and GCC 16.2. Choose the archive for your Linux architecture.'
             echo
             echo '- **zero-cc** includes the Zero compiler tools and a static musl sysroot. From the extracted directory, run `./cc/cc --sysroot="$PWD/sysroot" hello.c -o hello`.'
             echo '- **zero-busybox** includes the static BusyBox 1.38.0 executable and its applet links. Run `./bin/sh` to start the shell.'
             echo '- **zero-gcc-musl** is the complete bootstrapped root with GCC and G++ 16.2.0, musl 1.2.5, BusyBox, and GNU tools. Run `./usr/bin/zero-root run "$PWD" /bin/sh` from the extracted directory.'
             echo
-            echo 'The bootstrap reproduced the committed seed byte for byte. SHA-256 digests for the tested archives follow.'
+            echo 'Both native bootstraps reproduced their committed seed byte for byte. SHA-256 digests for the tested archives follow.'
             echo
             echo '```text'
             cat dist/SHA256SUMS

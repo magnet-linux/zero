@@ -26,6 +26,23 @@ The native Zero compiler used in this build lives at `build/zeroc`.
   and the repository's assembler and static linker. The build uses `zeroc`
   for both the driver and front end.
 
+## ARM64
+
+`make arm64` on x86-64 builds both cross compilers and native ARM64 tools
+under `build/arm64`. For example, `build/arm64/cross/cc-arm64 -c hello.c`
+produces an AArch64 ELF object. On ARM64, `make arm64` starts from the
+ARM64 seed and builds the native tools in `build/arm64/bin`. The CI archive
+contains the same tools. Keep the front end, assembler and linker alongside
+the driver.
+
+The ARM64 C backend implements register and stack arguments, struct returns,
+variadic arguments, floating-point and complex arithmetic, and the inline
+assembly used by musl. The ABI tests exchange values with GCC in both
+directions. The native bootstrap builds the binary128 runtime from Linaro's
+libgcc sources alongside the first static musl library. It uses zero-cc to
+build Linaro GCC 4.7, then builds GCC 9.5 and GCC 16.2 on ARM64.
+[Run the independent ARM64 bootstrap](../bootstrap/README.md#independent-arm64-bootstrap).
+
 ## Compile C
 
 ```sh

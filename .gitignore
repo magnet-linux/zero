@@ -10,3 +10,9 @@ __pycache__/
 /zero-cc/cc/cc1
 /dist/
 /result*
+
+/zeroc/zeroc-x86_64
+/zeroc/zeroc-arm64
+/zero-cc/as/as-x86_64
+/zero-cc/ld/ld-x86_64
+/zero-cc/cc/cc-x86_64

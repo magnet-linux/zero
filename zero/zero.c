@@ -2,12 +2,16 @@
 #include <stdint.h>
 
 // Linux enters with argc and argv on the stack. run() exits via syscall.
+#ifdef __aarch64__
+__asm__(".text\n.global _start\n_start:\nldr w0,[sp]\nadd x1,sp,#8\nbl run\n");
+#else
 __asm__(".text\n"
         ".global _start\n"
         "_start:\n"
         "mov (%rsp), %edi\n"
         "lea 8(%rsp), %rsi\n"
         "call run\n");
+#endif
 
 typedef uint64_t W;
 typedef unsigned char Byte;
@@ -43,7 +47,39 @@ struct state {
     int line, at, checking, depth, argc;
     char **argv;
 };
-// Keep the per-process state on the initial stack. Native calls preserve rbx.
+// Native functions must preserve the register holding the interpreter state.
+#ifdef __aarch64__
+register struct state *g asm("x19");
+
+// Freestanding GCC can lower structure initialization and variable-size
+// copies to these routines, even when the source uses compiler builtins.
+void *memcpy(void *dst, const void *src, size_t n) {
+    Byte *d = dst;
+    const Byte *s = src;
+    while (n--)
+        *d++ = *s++;
+    return dst;
+}
+void *memset(void *dst, int value, size_t n) {
+    Byte *d = dst;
+    while (n--)
+        *d++ = value;
+    return dst;
+}
+
+static inline long sys6(long nr, long a, long b, long c, long d, long e, long f) {
+    register long x8 asm("x8") = nr, x0 asm("x0") = a, x1 asm("x1") = b,
+                  x2 asm("x2") = c, x3 asm("x3") = d, x4 asm("x4") = e, x5 asm("x5") = f;
+    asm volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x5) : "memory", "cc");
+    return x0;
+}
+#define sys3(n,a,b,c) sys6(n,a,b,c,0,0,0)
+#define sys1(n,a) sys3(n,a,0,0)
+#define open_input(p) sys6(56,-100,(long)(p),0,0,0,0)
+enum { NR_exit = 93, NR_write = 64, NR_read = 63, NR_close = 57, NR_mprotect = 226 };
+#else
+#define open_input(p) sys3(2,(long)(p),0,0)
+enum { NR_exit = 60, NR_write = 1, NR_read = 0, NR_close = 3, NR_mprotect = 10 };
 register struct state *g asm("rbx");
 
 static inline long sys3(long nr, long a, long b, long c) {
@@ -54,6 +90,7 @@ static inline long sys1(long nr, long a) {
     asm volatile("syscall" : "+a"(nr) : "D"(a) : "rcx", "r11", "memory");
     return nr;
 }
+#endif
 enum {
     LIST,
     NUM,
@@ -94,7 +131,7 @@ static const char names[] __attribute__((aligned(1))) =
 static const char arity[]
     __attribute__((aligned(1))) = {2, 2, 2, 2, 1, 2, 2, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2};
 static __attribute__((noreturn)) void quit(int status) {
-    sys1(60, status);
+    sys1(NR_exit, status);
     __builtin_unreachable();
 }
 static __attribute__((noinline)) int len(const char *s) {
@@ -110,7 +147,7 @@ static __attribute__((noinline)) int equal(const char *a, const char *b) {
 }
 static __attribute__((noinline)) void out(int fd, const char *s, int n) {
     while (n) {
-        long k = sys3(1, fd, (long)s, n);
+        long k = sys3(NR_write, fd, (long)s, n);
         if (k == -4)
             continue;
         if (k < 1)
@@ -201,6 +238,9 @@ static void *mapped(long r) {
     return (void *)r;
 }
 static void *map(size_t n) {
+#ifdef __aarch64__
+    return mapped(sys6(222, 0, n, 3, 34, -1, 0));
+#else
     register long r10 asm("r10") = 34, r8 asm("r8") = -1, r9 asm("r9") = 0;
     long nr = 9;
     asm volatile("syscall"
@@ -208,8 +248,12 @@ static void *map(size_t n) {
                  : "D"(0L), "S"(n), "d"(3L), "r"(r10), "r"(r8), "r"(r9)
                  : "rcx", "r11", "memory");
     return mapped(nr);
+#endif
 }
 static void *grow(Byte *src, size_t cap) {
+#ifdef __aarch64__
+    return mapped(sys6(216, (long)src, cap, 2 * cap, 1, 0, 0));
+#else
     register long flag asm("r10") = 1;
     long nr = 25;
     asm volatile("syscall"
@@ -217,9 +261,10 @@ static void *grow(Byte *src, size_t cap) {
                  : "D"(src), "S"(cap), "d"(2 * cap), "r"(flag)
                  : "rcx", "r11", "memory");
     return mapped(nr);
+#endif
 }
 static __attribute__((noinline)) void protect(void *p, size_t n, int prot) {
-    if (sys3(10, (long)p, n, prot) < 0)
+    if (sys3(NR_mprotect, (long)p, n, prot) < 0)
         fail(ERR_MPROTECT_FAILED);
 }
 static void *take(size_t n) {
@@ -394,6 +439,10 @@ static void declare(Node *n) {
         int len = count(f->body);
         if (!len)
             fail(ERR_EXPECTED_LITERAL_BYTES);
+#ifdef __aarch64__
+        if (len % 4)
+            fail(ERR_EXPECTED_LITERAL_BYTES);
+#endif
         Byte *code = map(len), *dst = code;
         for (Node *q = f->body; q; q = q->next) {
             g->at = q->line;
@@ -401,6 +450,15 @@ static void declare(Node *n) {
                 fail(ERR_EXPECTED_LITERAL_BYTES);
             *dst++ = q->val;
         }
+#ifdef __aarch64__
+        // Synchronize each instruction before executing freshly written code.
+        for (Byte *p = code; p < dst; p += 4)
+            asm volatile("dc cvau,%0" :: "r"(p) : "memory");
+        asm volatile("dsb ish" ::: "memory");
+        for (Byte *p = code; p < dst; p += 4)
+            asm volatile("ic ivau,%0" :: "r"(p) : "memory");
+        asm volatile("dsb ish\nisb" ::: "memory");
+#endif
         protect(code, len, 5);
         f->code = (Native)code;
     } else if (!f->body)
@@ -601,7 +659,7 @@ void run(int argc, char **argv) {
     if (argc > 1) {
         ++argv;
         --argc;
-        fd = sys3(2, (long)*argv, 0, 0);
+        fd = open_input(*argv);
         if (fd < 0)
             fail(ERR_SOURCE_I_O_FAILED);
     }
@@ -614,7 +672,7 @@ void run(int argc, char **argv) {
             src = grow(src, cap);
             cap *= 2;
         }
-        long k = sys3(0, fd, (long)(src + n), cap - n);
+        long k = sys3(NR_read, fd, (long)(src + n), cap - n);
         if (k == -4)
             continue;
         if (k < 0)
@@ -624,7 +682,7 @@ void run(int argc, char **argv) {
         n += k;
     }
     if (argv != original_argv)
-        sys1(3, fd);
+        sys1(NR_close, fd);
     g->p = src;
     g->end = src + n;
     int c;

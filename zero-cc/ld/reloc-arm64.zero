@@ -1,0 +1,31 @@
+; AArch64 ELF64 static relocations. ADRP always uses 4 KiB address units,
+; independently of the kernel's page size.
+(defun machine_id () 183)
+(defun page_size () 65536)
+(defun is_got (typ) 0)
+(defun reloc_width (t)
+  (if (or (= t 257) (= t 260)) 8
+  (if (or (= t 259) (= t 262)) 2
+  (if (or (= t 258) (or (= t 261) (or (= t 274) (or (= t 275) (or (= t 277) (or (= t 279) (or (= t 280) (or (= t 282) (= t 283))))))))) 4
+    (die "unsupported AArch64 relocation")))))
+(defun signed_fit (v bits)
+  (let shift (- 64 bits))
+  (if (= v (sar (shl v shift) shift)) (and v (- (shl 1 bits) 1)) (die "AArch64 relocation overflow")))
+(defun replace_bits (p mask v)
+  (patch_word p 4 (or (and (get32 p) (xor mask -1)) v)))
+(defun write_reloc (p typ width v place)
+  (let delta (- v place))
+  (if (< typ 263)
+    (do (if (< 259 typ) (set v delta) 0)
+        (if (= width 8) 0
+          (if (or (< v 0) (shr v (mul width 8))) (signed_fit v (mul width 8)) 0))
+        (patch_word p width v))
+    (if (= typ 277) (replace_bits p (shl 4095 10) (shl (and v 4095) 10))
+    (if (or (= typ 274) (= typ 275))
+      (do (if (= typ 275) (set delta (- (shr v 12) (shr place 12))) 0)
+          (let imm (signed_fit delta 21))
+          (replace_bits p 1627389920 (or (shl (and imm 3) 29) (shl (shr imm 2) 5))))
+      (do (if (and delta 3) (die "unaligned AArch64 branch") 0)
+          (let bits (if (= typ 279) 14 (if (= typ 280) 19 26)))
+          (let shift (if (= bits 26) 0 5))
+          (replace_bits p (shl (- (shl 1 bits) 1) shift) (shl (signed_fit (sar delta 2) bits) shift)))))))

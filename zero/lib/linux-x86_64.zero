@@ -1,0 +1,30 @@
+; Standalone Linux x86-64 allocator. Failure reporting uses no heap storage.
+(defasm system3 (number a b c) 72 137 248 72 137 247 72 137 214 72 137 202 15 5 195)
+
+; mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0).
+(defasm map_anon (bytes)
+  72 137 254              ; mov rsi,rdi
+  49 255                  ; xor edi,edi
+  186 3 0 0 0             ; mov edx,3
+  65 186 34 0 0 0         ; mov r10d,34
+  73 199 192 255 255 255 255 ; mov r8,-1
+  69 49 201               ; xor r9d,r9d
+  184 9 0 0 0             ; mov eax,9
+  15 5 195)               ; syscall, ret
+
+(defasm copy_bytes (dst src count) 72 137 209 243 164 195)
+(defun sys_open (path flags mode) (system3 2 path flags mode))
+(defun sys_unmap (p len) (system3 11 p len 0))
+(defun sys_exit (code) (system3 60 code 0 0))
+(defun sys_write (fd p len) (system3 1 fd p len))
+(defun sys_read (fd p len) (system3 0 fd p len))
+(defun sys_close (fd) (system3 3 fd 0 0))
+(defun sys_getpid () (system3 39 0 0 0))
+(defun sys_rename (src dst) (system3 82 src dst 0))
+(defun sys_unlink (path) (system3 87 path 0 0))
+(defasm wait_child (pid status) 49 210 69 49 210 184 61 0 0 0 15 5 195)
+(defun sys_fork () (system3 57 0 0 0))
+(defun sys_exec (path args) (system3 59 path args 0))
+(defun sys_readlink (path buf n) (system3 89 path buf n))
+(defun sys_rmdir (path) (system3 84 path 0 0))
+(defun sys_mkdir (path mode) (system3 83 path mode 0))

@@ -1,13 +1,20 @@
 # Build the native toolchain using only the sibling package's seed.
 SEED := ../zero/zero
 COMPILER := build/zeroc
-LIB := ../zero/lib/memory.zero ../zero/lib/common.zero
+LIB := ../zero/lib/linux-x86_64.zero ../zero/lib/memory.zero ../zero/lib/common.zero
 ELF := lib/elf.zero
 ARCHIVE := lib/archive.zero
 TOOLS := as/as ld/ld ar/ar $(COMPILER) cc/cc cc/cc1
 .DELETE_ON_ERROR:
-.PHONY: all check check-bootstrap clean
-all: $(TOOLS)
+.PHONY: all arm64 check check-bootstrap clean
+X86_NAMES := as/as-x86_64 ld/ld-x86_64 cc/cc-x86_64
+all: $(TOOLS) $(X86_NAMES)
+
+$(X86_NAMES): %-x86_64: %
+	ln -sf $(notdir $<) $@
+
+arm64:
+	+sh ../bootstrap/arm64.sh "$(CURDIR)/build/arm64"
 
 # The executable seed is a tracked input. Suppress Make's implicit C link rule.
 $(SEED): ;
@@ -15,13 +22,13 @@ $(SEED): ;
 build:
 	mkdir -p $@
 
-build/zeroc.zero: $(LIB) ../zeroc/zeroc.zero
-build/as.zero: $(LIB) $(ELF) as/as.zero
+build/zeroc.zero: $(LIB) ../zeroc/zeroc.zero ../zeroc/emit-x86_64.zero
+build/as.zero: $(LIB) $(ELF) as/as.zero as/encode-x86_64.zero
 build/ar.zero: $(LIB) $(ELF) $(ARCHIVE) ar/ar.zero
-build/ld.zero: $(LIB) $(ELF) $(ARCHIVE) ld/ld.zero
-build/cc.zero: $(LIB) cc/driver.zero
+build/ld.zero: $(LIB) $(ELF) $(ARCHIVE) ld/ld.zero ld/reloc-x86_64.zero
+build/cc.zero: $(LIB) cc/driver.zero cc/driver-x86_64.zero
 build/cc1.zero: $(LIB) cc/token.zero cc/preprocess.zero cc/types.zero cc/expr.zero \
-                cc/float.zero cc/complex.zero cc/codegen.zero cc/abi.zero cc/init.zero cc/asm.zero cc/cc.zero
+                cc/fp-literal.zero cc/float.zero cc/complex.zero cc/emit.zero cc/codegen.zero cc/abi.zero cc/init.zero cc/asm.zero cc/cc.zero
 build/zeroc.zero build/as.zero build/ar.zero build/ld.zero build/cc.zero build/cc1.zero: | build
 	cat $^ > $@
 
@@ -76,6 +83,6 @@ check-bootstrap: all
 	sh tests/bootstrap.sh
 
 clean:
-	$(RM) -r build $(TOOLS)
+	$(RM) -r build $(TOOLS) $(X86_NAMES)
 
 .SECONDARY:

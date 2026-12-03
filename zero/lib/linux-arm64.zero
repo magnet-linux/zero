@@ -1,0 +1,74 @@
+; Linux AArch64 native primitives. Arguments arrive in x0 through x5.
+(defasm system3 (nr a b c)
+  232 3 0 170 ; mov x8,x0
+  224 3 1 170 ; mov x0,x1
+  225 3 2 170 ; mov x1,x2
+  226 3 3 170 ; mov x2,x3
+  1 0 0 212 ; svc #0
+  192 3 95 214) ; ret
+(defasm map_anon (bytes)
+  225 3 0 170 ; mov x1,x0
+  0 0 128 210 ; mov x0,#0
+  98 0 128 210 ; mov x2,#3
+  67 4 128 210 ; mov x3,#34
+  4 0 128 146 ; mov x4,#-1
+  5 0 128 210 ; mov x5,#0
+  200 27 128 210 ; mov x8,#222
+  1 0 0 212 ; svc #0
+  192 3 95 214) ; ret
+(defasm sys_open (path flags mode)
+  227 3 2 170 ; mov x3,x2
+  226 3 1 170 ; mov x2,x1
+  225 3 0 170 ; mov x1,x0
+  96 12 128 146 ; mov x0,#-100
+  8 7 128 210 ; mov x8,#56
+  1 0 0 212 ; svc #0
+  192 3 95 214) ; ret
+(defasm copy_bytes (dst src count)
+  162 0 0 180 ; cbz x2,2f
+  35 20 64 56 ; 1: ldrb w3,[x1],#1
+  3 20 0 56 ; strb w3,[x0],#1
+  66 4 0 241 ; subs x2,x2,#1
+  161 255 255 84 ; b.ne 1b
+  192 3 95 214) ; 2: ret
+(defun sys_unmap (p len) (system3 215 p len 0))
+(defun sys_exit (code) (system3 93 code 0 0))
+(defun sys_write (fd p len) (system3 64 fd p len))
+(defun sys_read (fd p len) (system3 63 fd p len))
+(defun sys_close (fd) (system3 57 fd 0 0))
+(defun sys_getpid () (system3 172 0 0 0))
+(defun sys_unlink (path) (system3 35 -100 path 0))
+(defasm sys_rename (src dst)
+  227 3 1 170 ; mov x3,x1
+  225 3 0 170 ; mov x1,x0
+  96 12 128 146 ; mov x0,#-100
+  226 3 0 170 ; mov x2,x0
+  200 4 128 210 ; mov x8,#38 (renameat)
+  1 0 0 212 ; svc #0
+  192 3 95 214) ; ret
+(defasm wait_child (pid status)
+  2 0 128 210 ; mov x2,#0
+  3 0 128 210 ; mov x3,#0
+  136 32 128 210 ; mov x8,#260
+  1 0 0 212 ; svc #0
+  192 3 95 214) ; ret
+(defasm sys_fork ()
+  32 2 128 210 ; mov x0,#17
+  1 0 128 210 ; mov x1,#0
+  2 0 128 210 ; mov x2,#0
+  3 0 128 210 ; mov x3,#0
+  4 0 128 210 ; mov x4,#0
+  136 27 128 210 ; mov x8,#220
+  1 0 0 212 ; svc #0
+  192 3 95 214) ; ret
+(defasm sys_readlink (path buf n)
+  227 3 2 170 ; mov x3,x2
+  226 3 1 170 ; mov x2,x1
+  225 3 0 170 ; mov x1,x0
+  96 12 128 146 ; mov x0,#-100
+  200 9 128 210 ; mov x8,#78
+  1 0 0 212 ; svc #0
+  192 3 95 214) ; ret
+(defun sys_exec (path args) (system3 221 path args 0))
+(defun sys_rmdir (path) (system3 35 -100 path 512))
+(defun sys_mkdir (path mode) (system3 34 -100 path mode))

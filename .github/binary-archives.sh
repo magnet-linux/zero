@@ -10,7 +10,12 @@ dest=${5:?supply the output directory}
 mkdir -p "$dest"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-suffix=$version-x86_64-linux
+case $(uname -m) in
+    aarch64) arch=arm64; seed=zero/zero-arm64 ;;
+    x86_64) arch=x86_64; seed=zero/zero ;;
+    *) echo "Unsupported release architecture" >&2; exit 1 ;;
+esac
+suffix=$version-$arch-linux
 cc=zero-cc-$suffix
 bb=zero-busybox-$suffix
 gcc=zero-gcc-musl-$suffix
@@ -51,6 +56,13 @@ for project in gcc-16.2.0 binutils-2.40 make-4.2.1 sed-4.9 m4-1.4.19 gmp-6.3.0 m
     cp "$sources/$project"/COPYING* "$licenses/$project/"
 done
 cp bootstrap/sources.lock "$work/packages/$gcc/usr/share/src/"
+if [[ $arch == arm64 ]]; then
+    cp bootstrap/sources-arm64.lock "$work/packages/$gcc/usr/share/src/"
+    for name in "$cc" "$bb" "$gcc"; do
+        install -D -m 644 "$sources/gcc-linaro-4.7-2013.05/COPYING3" "$work/packages/$name/usr/share/licenses/libgcc/COPYING3"
+        install -D -m 644 "$sources/gcc-linaro-4.7-2013.05/COPYING.RUNTIME" "$work/packages/$name/usr/share/licenses/libgcc/COPYING.RUNTIME"
+    done
+fi
 
 for name in "$cc" "$bb" "$gcc"; do
     tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
@@ -72,5 +84,5 @@ launcher="$PWD/$gcc/usr/bin/zero-root"
 printf '%s\n' '#include <vector>' 'int main() { std::vector<int> v(2, 21); return v[0]+v[1] != 42; }' |
     "$launcher" run "$PWD/$gcc" /bin/sh -ec 'g++ -x c++ - -o /tmp/hello-cxx && /tmp/hello-cxx'
 cd - >/dev/null
-cmp zero/zero "$work/test/$gcc/usr/bin/zero"
+cmp "$seed" "$work/test/$gcc/usr/bin/zero"
 mv "$work/archives/"*.tar.gz "$dest/"

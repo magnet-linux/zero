@@ -1,9 +1,5 @@
 ; GNU extended asm operands: C expression, constraint, assigned register,
 ; memory operand flag, input flag, output flag. Register indices use x86 encoding.
-(defun asm_keyword (c) (or (at c "__asm__") (or (at c "__asm") (at c "asm"))))
-(defun quoted_text (c)
-  (if (= (string_width (text_of (cur c))) 1) 0 (diagnostic (cur c) "expected string"))
-  (data (literal_bytes c (text_of (pop_t c)) 1)))
 (defun asm_stmt (c)
   (pop_t c)
   (if (or (at c "__volatile") (or (at c "__volatile__") (at c "volatile"))) (pop_t c) 0)

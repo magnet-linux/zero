@@ -1,10 +1,10 @@
-; ELF64 little-endian AMD64. The byte counts here follow the ELF gABI.
-(defun elf_header (b typ entry phoff shoff phnum shnum names)
+; ELF64 little-endian. The byte counts here follow the ELF gABI.
+(defun elf_header (b machine typ entry phoff shoff phnum shnum names)
   (little b 1179403647 4)
   (little b 65794 4)
   (little b 0 8)
   (little b typ 2)
-  (little b 62 2)
+  (little b machine 2)
   (little b 1 4)
   (little b entry 8)
   (little b phoff 8)
@@ -49,7 +49,7 @@
 (defun elf_object (p n)
   (checked_range n 0 64)
   (if (or (= 0 (= (get32 p) 1179403647)) (= 0 (= (get16 (+ p 4)) 258))) (die "expected ELF64 little-endian object") 0)
-  (if (or (= 0 (= (get16 (+ p 16)) 1)) (= 0 (= (get16 (+ p 18)) 62))) (die "expected x86-64 relocatable object") 0)
+  (if (= (get16 (+ p 16)) 1) 0 (die "expected ELF relocatable object"))
   (if (= (get16 (+ p 58)) 64) 0 (die "invalid section header size"))
   (checked_range n (load (+ p 40)) (mul 64 (get16 (+ p 60)))))
 (defun section_header (p index)

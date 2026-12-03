@@ -1,10 +1,10 @@
 ; Inside the chroot the starting interpreter builds the native tools. The native
 ; build driver then compiles musl and BusyBox and hands off to the new shell.
 
-(defun link (src dst) (checked (system3 88 src dst 0) dst))
+(defun link (src dst) (checked (boot_symlink src dst) dst))
 (defun message (s) (write_all 2 s (length s)) (write_all 2 "\n" 1))
 (defun run (args env)
-  (let pid (checked (system3 57 0 0 0) "fork"))
+  (let pid (checked (sys_fork) "fork"))
   (if (= pid 0) (exec_args args env) 0)
   (if (child_status pid) (do (let i 0) (let msg (buffer))
     (while (< i (size args)) (emit msg (load (+ (data args) i))) (octet msg ' ') (set i (+ i 8)))
@@ -22,7 +22,7 @@
   (command (join linker (join " -o " (join dest " /tmp/tool.o")))))
 
 (defun native_tools ()
-  (mkdir "/tmp") (checked (system3 90 "/tmp" 1023 0) "chmod tmp")
+  (mkdir "/tmp") (checked (boot_chmod "/tmp" 1023) "chmod tmp")
   (mkdir "/zero-tools")
   (mkdir "/zero-tools/zeroc") (mkdir "/zero-tools/as") (mkdir "/zero-tools/ld")
   (mkdir "/zero-tools/ar") (mkdir "/zero-tools/cc")
@@ -35,11 +35,15 @@
   (set a "/zero-tools/as/as") (compile_tool "ld" "/zero-tools/ld/ld" z a l)
   (set l "/zero-tools/ld/ld") (compile_tool "ar" "/zero-tools/ar/ar" z a l)
   (compile_tool "cc" "/zero-tools/cc/cc" z a l) (compile_tool "cc1" "/zero-tools/cc/cc1" z a l)
+  (if (equal (tool_arch) "arm64") (do
+    (link "cc1" "/zero-tools/cc/cc1-arm64")
+    (link "../as/as" "/zero-tools/cc/as-arm64")
+    (link "../ld/ld" "/zero-tools/cc/ld-arm64")) 0)
   (compile_tool "build" "/bootstrap/build" z a l)
   (compile_tool "zero-root" "/bootstrap/zero-root" z a l))
 
 (defun build_system (jobs target)
-  (message "Building musl") (build_musl)
+  (message "Building musl") (build_musl jobs)
   (if (equal target "musl") (success) 0)
   (message "Building BusyBox") (build_busybox)
   (if (equal target "busybox") (success) 0)

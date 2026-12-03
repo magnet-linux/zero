@@ -1,0 +1,15 @@
+(defun machine_id () 62)
+(defun page_size () 4096)
+(defun write_reloc (p typ width v place)
+  (let pc (or (= typ 2) (or (= typ 4) (or (= typ 13) (or (= typ 15) (= typ 24))))))
+  (if (is_got typ) (set pc 1) 0)
+  (if pc (set v (- v place)) 0)
+  (let bits (- 64 (mul width 8)))
+  (if (= width 8) 0 (if (= v (if (or pc (= typ 11)) (sar (shl v bits) bits) (shr (shl v bits) bits))) 0 (die "relocation overflow")))
+  (patch_word p width v))
+(defun reloc_width (t)
+  (if (or (= t 1) (= t 24)) 8
+  (if (or (is_got t) (or (= t 2) (or (= t 4) (or (= t 10) (= t 11))))) 4
+  (if (or (= t 12) (= t 13)) 2
+  (if (or (= t 14) (= t 15)) 1 (die "unsupported x86-64 relocation"))))))
+(defun is_got (typ) (or (= typ 9) (or (= typ 41) (= typ 42))))

@@ -5,7 +5,7 @@ export SHELL=/bin/sh CONFIG_SHELL=/bin/sh LC_ALL=C MAKEINFO=true
 export CC="/bin/cc --sysroot=/"
 export GREP=/bin/grep SED=/bin/sed EGREP='/bin/grep -E' FGREP='/bin/grep -F'
 jobs=${JOBS:-$(/bin/nproc)}
-triplet=x86_64-pc-linux-musl
+triplet=$(uname -m)-pc-linux-musl
 export PATH=/usr/bin:/bin
 # The seed preprocessor omits line markers from -E. Gnulib normally
 # reads those markers to discover the absolute name of each system header.

@@ -1,7 +1,8 @@
 # The Zero language
 
 Zero programs consist of named functions. Every value is a 64-bit word.
-The interpreter and the compiler run the same language on x86-64 Linux.
+Seed interpreters run on x86-64 and ARM64 Linux. The compiler targets x86-64 and
+ARM64 Linux.
 
 ```lisp
 (defun twice (x) (+ x x))
@@ -47,10 +48,12 @@ later, including each other. Each call has its own local bindings. Function
 bodies are checked for binding, form, and arity errors even in unused
 functions and branches.
 
-A `defasm` body contains x86-64 machine-code bytes. It receives its arguments
-in `rdi`, `rsi`, `rdx`, `rcx`, `r8`, and `r9`, in that order. Native code
-returns a word in `rax` and must preserve the System V callee-saved registers
-and restore the stack before returning.
+A `defasm` body contains machine-code bytes for the execution target. On
+x86-64 its first six arguments arrive in `rdi`, `rsi`, `rdx`, `rcx`, `r8`,
+and `r9`. It returns its word in `rax`. On ARM64 the arguments arrive in
+`x0` through `x5`, and the result goes in `x0`. Each AArch64 instruction
+occupies four little-endian bytes. Native code must preserve the target
+ABI's callee-saved registers and restore the stack before returning.
 
 ## Bodies, bindings, and control flow
 

@@ -6,7 +6,7 @@ export SHELL=/bin/sh CONFIG_SHELL=/bin/sh LC_ALL=C MAKEINFO=true
 export SED=/usr/bin/sed GREP=/bin/grep EGREP='/bin/grep -E' FGREP='/bin/grep -F'
 export AS=/usr/bin/as AR=/usr/bin/ar LD=/usr/bin/ld NM=/usr/bin/nm RANLIB=/usr/bin/ranlib
 export LDFLAGS=-static LDFLAGS_FOR_TARGET=-static
-triplet=x86_64-unknown-linux-musl
+triplet=$(uname -m)-unknown-linux-musl
 prefix=/opt/gcc-$version
 export PATH=/usr/bin:/bin
 case "$version" in

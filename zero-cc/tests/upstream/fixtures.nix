@@ -1,18 +1,7 @@
 { pkgs }:
 let
   inherit (pkgs) lib;
-  workspace = lib.fileset.toSource {
-    root = ../../..;
-    fileset = lib.fileset.unions [
-      ../../../zero/zero
-      ../../../zero/zero.c
-      ../../../zero/image.ld
-      (lib.fileset.fileFilter (f: f.hasExt "zero") ../../../zero/lib)
-      ../../../zeroc/zeroc.zero
-      (lib.fileset.fileFilter (f: f.hasExt "zero") ../..)
-      ../../../bootstrap
-    ];
-  };
+  workspace = import ../x86-sources.nix { inherit lib; };
   # Use the same archive digests and Zero build driver as the offline bootstrap.
   lock = map (lib.splitString "  ") (lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../../../bootstrap/sources.lock)));
   archive = name: let row = lib.findFirst (r: lib.hasSuffix "/${name}" (builtins.elemAt r 1)) (throw "missing ${name}") lock;

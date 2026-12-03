@@ -44,9 +44,21 @@ OBJECT
        */ && 1)
 ANSWER
 #endif
+#define SECOND(a,b) b
+#define VALUE 17
+SECOND(0,
+#if 0
+    discarded
+#elif 1
+    VALUE
+#endif
+)
+#undef VALUE
+#define VALUE 23
+SECOND(0, VALUE)
 EOF
 cat > "$work/expected" <<'EOF'
-"a b" "a b+c" "a b" "a b" "OBJECT" ( x ) ( 40 + 2 )
+"a b" "a b+c" "a b" "a b" "OBJECT" ( x ) ( 40 + 2 ) 17 23
 EOF
 cat > "$work/bad-va.c" <<'EOF'
 void variadic(int n, ...) {}

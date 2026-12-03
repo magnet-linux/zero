@@ -6,7 +6,7 @@ linker=${ZERO_LD:-ld}
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 p="$t/program.zero"
-cat ../zero/lib/memory.zero tests/program.zero > "$p"
+cat ../zero/lib/linux-x86_64.zero ../zero/lib/memory.zero tests/program.zero > "$p"
 expected=$(../zero/zero "$p" A)
 test "$expected" = 99
 "$compiler" "$p" > "$t/program.s"
@@ -32,7 +32,7 @@ printf '(defun main () (main))\n' | "$compiler" -o "$t/depth.s"
 "$linker" -o "$t/depth" "$t/depth.o"
 if "$t/depth" 2>"$t/error.txt"; then exit 1; fi
 test "$(cat "$t/error.txt")" = 'zero: depth limit exceeded'
-cat ../zero/lib/memory.zero - <<'EOF' | "$compiler" -o "$t/byte.s"
+cat ../zero/lib/linux-x86_64.zero ../zero/lib/memory.zero - <<'EOF' | "$compiler" -o "$t/byte.s"
 (defun main () (let p (alloc 1)) (let result (store8 p 511)) (free p) result)
 EOF
 "$assembler" -o "$t/byte.o" "$t/byte.s"
@@ -65,7 +65,7 @@ compile_program() {
     "$assembler" -o "$t/test.o" "$t/test.s"
     "$linker" -o "$t/test" "$t/test.o"
 }
-cat ../zero/lib/memory.zero tests/defer.zero > "$t/defer.zero"
+cat ../zero/lib/linux-x86_64.zero ../zero/lib/memory.zero tests/defer.zero > "$t/defer.zero"
 compile_program "$t/defer.zero"
 test "$(../zero/zero "$t/defer.zero")" = 1
 test "$("$t/test")" = 1
@@ -79,7 +79,7 @@ for bad in '(defun main () (defer))' '(defun main () (defer 1 2))' \
 done
 
 # Reaching a fatal error bypasses a pending stderr write.
-cat ../zero/lib/memory.zero - > "$t/abort.zero" <<'EOF'
+cat ../zero/lib/linux-x86_64.zero ../zero/lib/memory.zero - > "$t/abort.zero" <<'EOF'
 (defun main () (defer (write_all 2 "cleanup" 7)) (udiv 1 0))
 EOF
 compile_program "$t/abort.zero"

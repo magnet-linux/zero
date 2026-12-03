@@ -5,7 +5,7 @@ export SHELL=/bin/sh CONFIG_SHELL=/bin/sh LC_ALL=C MAKEINFO=true
 export CC="/bin/cc --sysroot=/"
 export GREP=/bin/grep SED=/bin/sed EGREP='/bin/grep -E' FGREP='/bin/grep -F'
 jobs=${JOBS:-$(/bin/nproc)}
-triplet=x86_64-pc-linux-musl
+triplet=$(uname -m)-pc-linux-musl
 PATH=/bin
 export PATH
 mkdir -p /usr/bin /build/make
@@ -26,6 +26,8 @@ AR=/bin/ar RANLIB=: LD=/bin/ld lt_cv_sys_max_cmd_len=65536 \
     --disable-default-execstack --disable-plugins --disable-libctf --without-zstd --enable-deterministic-archives
 make -j"$jobs" AR=/bin/ar RANLIB=: SHELL=/bin/sh MAKEINFO=true all-binutils all-gas all-ld
 make AR=/bin/ar RANLIB=: SHELL=/bin/sh MAKEINFO=true install-binutils install-gas install-ld
+
+[ "$(uname -m)" = x86_64 ] || exit 0
 
 # GAS reverses operands for one Intel encoding. Both AT&T spellings must
 # emit XCHG, including the form that GCC uses for an atomic exchange.

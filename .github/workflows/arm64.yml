@@ -1,0 +1,131 @@
+name: ARM64 Zero bootstrap
+on:
+  workflow_dispatch:
+    inputs:
+      native_stage:
+        description: ARM64 bootstrap stage or the x86 cross build
+        type: choice
+        options: [gcc, musl, busybox, cross]
+        default: gcc
+      linaro:
+        description: Include the historical GCC 4.7 backport in the cross build
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@1ca7d21a94afc7c957383a2d217460d980de4934 # v31.10.1
+      - name: Verify the ARM64 seed, rebuild the native tools and exercise musl
+        run: |
+          output=$(nix-build zero-cc/tests/bootstrap/arm64.nix -A native --no-out-link)
+          cp "$output/zero-tools-arm64.tar.gz" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: zero-tools-arm64
+          path: zero-tools-arm64.tar.gz
+  native-system:
+    if: github.event_name == 'workflow_dispatch' && inputs.native_stage != 'cross'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@1ca7d21a94afc7c957383a2d217460d980de4934 # v31.10.1
+      - name: Bootstrap inside an empty ARM64 root
+        env:
+          STAGE: ${{ inputs.native_stage }}
+        run: |
+          output=$(nix-build zero-cc/tests/bootstrap/native-system-arm64.nix --argstr stage "$STAGE" --cores "$(nproc)" --no-out-link)
+          if [ "$STAGE" = gcc ]; then cp "$output/zero-gcc-musl-arm64-linux.tar.gz" .; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: inputs.native_stage == 'gcc'
+        with:
+          name: zero-native-gcc-musl-arm64
+          path: zero-gcc-musl-arm64-linux.tar.gz
+          compression-level: 0
+  native-upstream:
+    needs: native-system
+    if: inputs.native_stage == 'gcc'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@1ca7d21a94afc7c957383a2d217460d980de4934 # v31.10.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: zero-native-gcc-musl-arm64
+          path: native-system
+      - name: Run upstream C suites with the native GCC distribution
+        run: nix-build zero-cc/tests/upstream/arm64.nix --arg system ./native-system -A all --keep-going --no-out-link
+  cross-system:
+    if: github.event_name == 'workflow_dispatch' && inputs.native_stage == 'cross'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@1ca7d21a94afc7c957383a2d217460d980de4934 # v31.10.1
+      - name: Build the ARM64 GCC distribution from the completed x86-64 bootstrap
+        run: |
+          output=$(nix-build zero-cc/tests/bootstrap/system-arm64.nix --cores "$(nproc)" --no-out-link)
+          cp "$output/zero-gcc-musl-arm64-linux.tar.gz" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: arm64-gcc-for-verification
+          path: zero-gcc-musl-arm64-linux.tar.gz
+          compression-level: 0
+      - name: Build the Linaro cross compiler and ARM64 development root
+        if: inputs.linaro
+        run: |
+          output=$(nix-build zero-cc/tests/bootstrap/linaro-cross-arm64.nix --cores "$(nproc)" --no-out-link)
+          cp "$output/"{gcc-linaro-musl-arm64,linaro-cross-musl-arm64}.tar.gz .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: inputs.linaro
+        with:
+          name: linaro-arm64
+          path: '*linaro*.tar.gz'
+          compression-level: 0
+  verify-system:
+    needs: cross-system
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@1ca7d21a94afc7c957383a2d217460d980de4934 # v31.10.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: arm64-gcc-for-verification
+          path: cross-system
+      - name: Reproduce the ARM64 seed inside the GCC distribution and run upstream suites
+        run: |
+          verified=$(nix-build zero-cc/tests/bootstrap/verify-arm64.nix --arg system ./cross-system --no-out-link)
+          nix-build zero-cc/tests/upstream/arm64.nix --arg system "builtins.storePath \"$verified\"" -A all --keep-going --no-out-link
+          cp "$verified/zero-gcc-musl-arm64-linux.tar.gz" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: zero-gcc-musl-arm64
+          path: zero-gcc-musl-arm64-linux.tar.gz
+          compression-level: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: inputs.linaro
+        with:
+          name: linaro-arm64
+          path: linaro-system
+      - name: Rebuild the backport with itself on ARM64
+        if: inputs.linaro
+        run: |
+          nix-build zero-cc/tests/bootstrap/linaro-arm64.nix --cores "$(nproc)" \
+            --arg system ./linaro-system --argstr archiveName gcc-linaro-musl-arm64.tar.gz --no-out-link

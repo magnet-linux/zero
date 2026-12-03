@@ -4,13 +4,18 @@
 #include <fcntl.h>
 #include <stdint.h>
 #include <unistd.h>
+#if defined(__aarch64__)
+#define SEED_MACHINE EM_AARCH64
+#elif defined(__x86_64__)
+#define SEED_MACHINE EM_X86_64
+#endif
 int main(int argc, char **argv)
 {
     if (argc != 2) return 1;
     int fd = open(argv[1], O_RDWR);
     Elf64_Ehdr h;
     if (fd < 0 || read(fd, &h, sizeof h) != sizeof h ||
-        h.e_machine != EM_X86_64 || h.e_type != ET_EXEC ||
+        h.e_machine != SEED_MACHINE || h.e_type != ET_EXEC ||
         h.e_phentsize != sizeof(Elf64_Phdr)) return 1;
     off_t end = h.e_phoff + h.e_phnum * sizeof(Elf64_Phdr);
     for (unsigned i = 0; i < h.e_phnum; ++i) {
