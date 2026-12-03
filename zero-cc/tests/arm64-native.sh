@@ -115,8 +115,8 @@ test "$status" = 42
 for compiler in "$cc" gcc; do
     partner=gcc
     if [ "$compiler" = gcc ]; then partner=$cc; fi
-    "$compiler" -c "$tests/arm64-abi.c" -o provider.o
-    "$partner" -c "$tests/arm64-abi-main.c" -o caller.o
+    "$compiler" -c "$tests/abi-arm64.c" -o provider.o
+    "$partner" -c "$tests/abi-main-arm64.c" -o caller.o
     gcc -static -o abi caller.o provider.o
     ./abi
 done

@@ -1,5 +1,5 @@
 let
-  pkgs = import ../../../zero/tests/nixpkgs.nix;
+  pkgs = import ../nixpkgs.nix;
   fixtures = import ./fixtures.nix { inherit pkgs; };
   musl = fixtures.root;
   tools = "${fixtures.root}/zero-tools";

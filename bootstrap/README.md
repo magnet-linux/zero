@@ -109,9 +109,6 @@ inside the root. Run these commands from the checkout.
 ../zero-root/usr/bin/zero-root run ../zero-root /bin/sh
 ```
 
-The [independent seed test](../zero/tests/default.nix) uses a separately built
-GCC to check the committed executable. It can be run separately from the bootstrap.
-
 ## ARM64 tools
 
 On either ARM64 or x86-64 Linux, the following command uses the seed for that machine to build
@@ -142,8 +139,8 @@ starting executable. It also checks object and archive interchange with GNU binu
 and C calls between GCC and zero-cc. With an unpacked musl 1.2.5 source tree,
 run `sh zero-cc/cc/tests/arm64-musl.sh native/bin/cc-arm64 /path/to/musl-1.2.5`.
 
-The ARM64 Actions workflow independently recompiles the ARM64 seed with pinned GCC,
-uses the checked-in ARM64 seed to build the tools, runs these checks, and uploads
+The ARM64 Actions workflow builds the tools from the checked-in ARM64 seed,
+runs these checks, and uploads
 `zero-tools-arm64.tar.gz`. Manual runs offer the independent `musl`, `busybox`, and `gcc` stages.
 Selecting `cross` builds the ARM64 distribution on x86-64 and verifies it on an ARM64 runner.
 
@@ -153,11 +150,11 @@ On x86-64 Linux, build the complete GCC and musl root and run the upstream
 project suites with both compilers.
 
 ```sh
-nix-build zero-cc/tests/bootstrap --cores 8
+nix-build zero-cc/tests/bootstrap/native-system-x86_64.nix --cores 8
 nix-build zero-cc/tests/upstream -A all -A reference.all --keep-going
 ```
 
-On ARM64 Linux, rebuild the ARM64 interpreter and native Zero tools and run
+On ARM64 Linux, build the native Zero tools from the ARM64 seed and run
 the interoperability and musl smoke tests. This job is independent of the
 x86-64 job. It can run in an ARM64 QEMU guest.
 

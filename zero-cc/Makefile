@@ -1,5 +1,5 @@
 # Build the native toolchain using only the sibling package's seed.
-SEED := ../zero/zero
+SEED := ../zero/zero-x86_64
 COMPILER := build/zeroc
 LIB := ../zero/lib/linux-x86_64.zero ../zero/lib/memory.zero ../zero/lib/common.zero
 ELF := lib/elf.zero
@@ -28,7 +28,7 @@ build/ar.zero: $(LIB) $(ELF) $(ARCHIVE) ar/ar.zero
 build/ld.zero: $(LIB) $(ELF) $(ARCHIVE) ld/ld.zero ld/reloc-x86_64.zero
 build/cc.zero: $(LIB) cc/driver.zero cc/driver-x86_64.zero
 build/cc1.zero: $(LIB) cc/token.zero cc/preprocess.zero cc/types.zero cc/expr.zero \
-                cc/fp-literal.zero cc/float.zero cc/complex.zero cc/emit.zero cc/codegen.zero cc/abi.zero cc/init.zero cc/asm.zero cc/cc.zero
+                cc/fp-literal.zero cc/float-x86_64.zero cc/complex.zero cc/emit.zero cc/codegen-x86_64.zero cc/abi-x86_64.zero cc/init.zero cc/asm-x86_64.zero cc/cc.zero
 build/zeroc.zero build/as.zero build/ar.zero build/ld.zero build/cc.zero build/cc1.zero: | build
 	cat $^ > $@
 
@@ -71,7 +71,6 @@ cc/cc cc/cc1: cc/%: build/%.o ld/ld
 
 check: all
 	$(MAKE) -C ../zero build/interpreter.o
-	cd ../zero && sh tests/check.sh
 	cd ../zero && ZEROC=../zero-cc/build/zeroc ZERO_AS=../zero-cc/as/as ZERO_LD=../zero-cc/ld/ld sh lib/tests/check.sh
 	sh as/tests/check.sh
 	sh ld/tests/check.sh

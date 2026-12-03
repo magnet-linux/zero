@@ -1,6 +1,6 @@
 { system ? import ./system-arm64.nix {} }:
 let
-  pinned = import ../../../zero/tests/nixpkgs.nix;
+  pinned = import ../nixpkgs.nix;
   arm = import pinned.path { system = "aarch64-linux"; };
 in arm.runCommand "zero-verified-gcc-musl-arm64-system" {
   nativeBuildInputs = [ arm.util-linux ];

@@ -1,18 +1,18 @@
 # Zero
 
-Zero is an interpreter for a small language. Its x86-64 seed fits in **less than 4 KiB**. Its companion C compiler,
+Zero is an interpreter for a small language. Its smallest seed fits in **less than 4 KiB**. Its companion C compiler,
 **zero-cc**, is written in that language. Together they can build a modern
 Linux software system from source, including GCC, the GNU C and C++ compiler.
 
 ## From seed to GCC
 
-On x86-64 and ARM64 Linux, each architecture starts from its own seed.
-The seed builds **zeroc**, a compiler that turns Zero programs into assembly. We use zeroc to build **zero-cc**, which can then compile
-C programs, including the first version of GCC in the chain.
+The seed builds **zeroc**, which compiles Zero programs into assembly.
+We use zeroc to build **zero-cc**, then use zero-cc to compile an early
+version of GCC. That gives us the compiler we need to build newer versions.
 
 ```mermaid
 flowchart TD
-    seed["Zero seed for this machine"] --> zeroc["zeroc · Zero compiler"]
+    seed["Zero seed"] --> zeroc["zeroc · Zero compiler"]
     zeroc --> cc["zero-cc and build tools"]
     cc --> system["musl C library and BusyBox shell"]
     system --> first["GCC 4.7"]
@@ -35,10 +35,6 @@ tarball and three ready-to-run downloads for each of x86-64 and ARM64 Linux. Cho
 for the small C compiler, **zero-busybox** for the shell and utilities, or
 **zero-gcc-musl** for the complete GCC development environment.
 
-On ARM64, zero-cc builds the Linaro version of GCC 4.7. From there, the
-ARM64 machine builds GCC 9.5 and GCC 16.2 and reproduces its own seed.
-[ARM64 build and test instructions](bootstrap/README.md#independent-arm64-bootstrap).
-
 ## Try it
 
 On x86-64 Linux, run the seed straight from the checkout. This prints `42`.
@@ -47,7 +43,7 @@ On x86-64 Linux, run the seed straight from the checkout. This prints `42`.
 echo '(defun main () (+ 40 2))' | ./zero/zero
 ```
 
-To bootstrap the whole system on x86-64 Linux, prepare the sources, then run
+To bootstrap the whole system, prepare the sources, then run
 the offline build from the same checkout. Use new directories for both paths.
 
 ```sh

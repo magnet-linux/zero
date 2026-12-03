@@ -1,5 +1,5 @@
 let
-  host = import ../../../zero/tests/nixpkgs.nix;
+  host = import ../nixpkgs.nix;
   arm = import host.path { system = "aarch64-linux"; };
   inherit (host) lib;
 
@@ -8,6 +8,7 @@ let
     fileset = lib.fileset.unions [
       ../../../bootstrap/arm64.sh
       ../../../zero/zero
+      ../../../zero/zero-x86_64
       ../../../zero/zero-arm64
       ../../../zero/lib
       ../../../zeroc/zeroc.zero
@@ -18,8 +19,8 @@ let
       ../../tests/arm64-native.sh
       (lib.fileset.unions (map (dir: lib.fileset.fileFilter (f: f.hasExt "zero") dir)
         [ ../../as ../../ar ../../ld ../../cc ../../lib ]))
-      ../../cc/tests/arm64-abi-main.c
-      ../../cc/tests/arm64-abi.c
+      ../../cc/tests/abi-main-arm64.c
+      ../../cc/tests/abi-arm64.c
       ../../cc/tests/arm64-musl.sh
       ../../cc/tests/freestanding.c
     ];
@@ -40,7 +41,6 @@ let
   in arm.fetchurl { url = builtins.elemAt row 1; sha256 = builtins.head row; };
 
   nativeStage = arm.runCommand "zero-arm64-independent-seed-stage" {} ''
-    cmp ${repo}/zero/zero-arm64 ${import ../../../zero/tests/arm64-seed.nix}
     sh ${repo}/bootstrap/arm64.sh "$TMPDIR/stage"
     mkdir "$out"
     cp -r "$TMPDIR/stage/"{bin,src} "$out/"

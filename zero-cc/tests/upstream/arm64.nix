@@ -1,6 +1,6 @@
 { system ? import ../bootstrap/native-system-arm64.nix {} }:
 let
-  pinned = import ../../../zero/tests/nixpkgs.nix;
+  pinned = import ../nixpkgs.nix;
   pkgs = import pinned.path { system = "aarch64-linux"; };
   root = pkgs.runCommand "zero-arm64-gcc-sysroot" {} ''
     mkdir "$out"

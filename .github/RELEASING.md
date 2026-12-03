@@ -47,4 +47,4 @@ The full bootstrap also runs weekly and on manual dispatch. These runs upload
 the tested tarballs as workflow artifacts for both architectures. Set the repository
 variable `BOOTSTRAP_RUNNER` to select an x86-64 Linux runner with user and mount
 namespaces and enough disk space for three GCC builds. CI uses Nix for the
-independent seed check and the package test environment.
+package test environment and the native ARM64 bootstrap.

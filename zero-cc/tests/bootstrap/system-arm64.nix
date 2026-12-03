@@ -1,6 +1,6 @@
-{ x86System ? import ./default.nix }:
+{ x86System ? import ./native-system-x86_64.nix }:
 let
-  pkgs = import ../../../zero/tests/nixpkgs.nix;
+  pkgs = import ../nixpkgs.nix;
   inherit (pkgs) lib;
   inherit (import ./arm64-archives.nix { inherit pkgs; }) fetch;
   names = [

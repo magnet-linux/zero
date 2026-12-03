@@ -4,7 +4,7 @@ let
 in lib.fileset.toSource {
   root = ../..;
   fileset = lib.fileset.unions [
-    ../../zero/zero ../../zero/zero.c ../../zero/image.ld
+    ../../zero/zero ../../zero/zero-x86_64 ../../zero/zero.c ../../zero/image.ld
     ../../zero/lib/linux-x86_64.zero ../../zero/lib/memory.zero ../../zero/lib/common.zero
     ../../zeroc/zeroc.zero ../../zeroc/emit-x86_64.zero
     (lib.fileset.unions (map zeroFiles [ ../as ../ar ../ld ../cc ../lib ]))

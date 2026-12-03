@@ -2,7 +2,7 @@
 , archiveName ? "zero-gcc-musl-arm64-linux.tar.gz"
 }:
 let
-  pinned = import ../../../zero/tests/nixpkgs.nix;
+  pinned = import ../nixpkgs.nix;
   arm = import pinned.path { system = "aarch64-linux"; };
   inherit (arm) lib;
   inherit (import ./arm64-archives.nix { pkgs = arm; }) backport;

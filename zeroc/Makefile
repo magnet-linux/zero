@@ -1,5 +1,5 @@
 # The x86-64 seed builds both host executables. Each emitter selects its target.
-SEED := ../zero/zero
+SEED := ../zero/zero-x86_64
 LIB := ../zero/lib/memory.zero ../zero/lib/common.zero
 X86_LIB := ../zero/lib/linux-x86_64.zero $(LIB)
 ARM_LIB := ../zero/lib/linux-arm64.zero $(LIB)

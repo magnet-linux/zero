@@ -12,7 +12,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 case $(uname -m) in
     aarch64) arch=arm64; seed=zero/zero-arm64 ;;
-    x86_64) arch=x86_64; seed=zero/zero ;;
+    x86_64) arch=x86_64; seed=zero/zero-x86_64 ;;
     *) echo "Unsupported release architecture" >&2; exit 1 ;;
 esac
 suffix=$version-$arch-linux

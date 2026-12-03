@@ -1,6 +1,6 @@
-{ x86System ? import ./default.nix }:
+{ x86System ? import ./native-system-x86_64.nix }:
 let
-  pkgs = import ../../../zero/tests/nixpkgs.nix;
+  pkgs = import ../nixpkgs.nix;
   inherit (pkgs) lib;
   inherit (import ./arm64-archives.nix { inherit pkgs; }) fetch backport;
   archives = backport ++ map fetch [ "musl-1.2.5.tar.gz" "binutils-2.40.tar.xz" "busybox-1.38.0.tar.bz2"

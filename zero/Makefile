@@ -30,7 +30,6 @@ rebuild-seed: build/zero
 zero: ;
 
 check: zero
-	sh tests/check.sh
 	sh lib/tests/check.sh
 
 clean:

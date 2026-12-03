@@ -28,7 +28,7 @@ for runtime in $runtimes; do
     bundle "$runtime" "$dir/cc-arm64" zero-cc/cc/driver.zero zero-cc/cc/driver-arm64.zero
     bundle "$runtime" "$dir/cc1-arm64" zero-cc/cc/token.zero zero-cc/cc/preprocess.zero \
         zero-cc/cc/fp-literal.zero zero-cc/cc/types.zero zero-cc/cc/expr.zero zero-cc/cc/emit.zero zero-cc/cc/init.zero \
-        zero-cc/cc/complex.zero zero-cc/cc/fp-constant-arm64.zero zero-cc/cc/codegen-arm64.zero zero-cc/cc/asm-arm64.zero zero-cc/cc/cc.zero
+        zero-cc/cc/complex.zero zero-cc/cc/float-arm64.zero zero-cc/cc/codegen-arm64.zero zero-cc/cc/asm-arm64.zero zero-cc/cc/cc.zero
 done
 bundle arm64 "$out/src/ar" zero-cc/lib/elf.zero zero-cc/lib/archive.zero zero-cc/ar/ar.zero
 if [ "$runtimes" = arm64 ]; then

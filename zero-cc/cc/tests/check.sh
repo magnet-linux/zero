@@ -13,11 +13,11 @@ cmp "$work/unit.o" "$work/again.o"
 printf '%s\n' 'int bad(void) { return 1 + ; }' > "$work/error.c"
 if cc/cc -c "$work/error.c" -o "$work/error.o" 2>/dev/null; then exit 1; fi
 test ! -e "$work/error.o"
-cc/cc -c cc/tests/abi.c -o "$work/abi.o"
-cc/cc -c cc/tests/abi-main.c -o "$work/caller.o"
-${CC:-cc} -no-pie "$work/abi.o" cc/tests/abi-main.c -o "$work/host-caller"
+cc/cc -c cc/tests/abi-x86_64.c -o "$work/abi.o"
+cc/cc -c cc/tests/abi-main-x86_64.c -o "$work/caller.o"
+${CC:-cc} -no-pie "$work/abi.o" cc/tests/abi-main-x86_64.c -o "$work/host-caller"
 "$work/host-caller"
-${CC:-cc} -no-pie "$work/caller.o" cc/tests/abi.c -o "$work/zero-caller"
+${CC:-cc} -no-pie "$work/caller.o" cc/tests/abi-x86_64.c -o "$work/zero-caller"
 "$work/zero-caller"
 
 cat > "$work/first.h" <<'EOF'

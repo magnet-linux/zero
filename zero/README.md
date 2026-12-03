@@ -7,22 +7,17 @@ this directory.
 ```sh
 echo "(defun main () (+ 40 2))" | ./zero
 make check
-nix-build ./tests --no-out-link
 ```
 
-The Nix build recompiles `zero.c` using GCC 16.2.0 and GNU ld 2.46 and checks
-every byte against `zero`. The executable is less than 4 KiB and its SHA-256 is
+`./zero` points to the x86-64 seed, `./zero-x86_64`. This executable is less than 4 KiB and its SHA-256 is
 `d83bae9beccc2e02dfe55edc4c2bf7ce902d863cb07767d0b2743818e021ca61`.
 `make rebuild-seed` writes a development rebuild to `build/zero`.
 The sibling [zeroc package](../zeroc/README.md) compiles Zero programs to assembly.
 
 On ARM64 Linux, run the same programs with `./zero-arm64`. Its seed is built
-from the same C source. The size benchmark applies to x86-64. To reproduce
-the ARM64 seed with the pinned compiler and compare every byte, run
-
-```sh
-nix-build tests/arm64-seed.nix --no-out-link
-```
+from the same C source. The full bootstrap on each architecture uses its own GCC
+to rebuild the interpreter and compares it byte for byte with the committed seed.
+[Bootstrap instructions](../bootstrap/README.md)
 
 ## Language and libraries
 

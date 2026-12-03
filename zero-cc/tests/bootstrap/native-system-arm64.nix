@@ -1,7 +1,7 @@
 { stage ? "gcc" }:
 let
   repoRoot = ../../..;
-  pinned = import ../../../zero/tests/nixpkgs.nix;
+  pinned = import ../nixpkgs.nix;
   pkgs = import pinned.path { system = "aarch64-linux"; };
   inherit (pkgs) lib;
   lock = file: lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile file));
@@ -22,7 +22,7 @@ let
       (zeroSources ../../../zero/lib) ../../../zeroc/zeroc.zero ../../../zeroc/emit-arm64.zero
       ../../../bootstrap/native-arm64.sh ../../../bootstrap/common.zero
       ../../../bootstrap/host ../../../bootstrap/chroot
-      ../../cc/tests/arm64-abi.c ../../cc/tests/arm64-abi-main.c ../../cc/tests/arm64-libc.c
+      ../../cc/tests/abi-arm64.c ../../cc/tests/abi-main-arm64.c ../../cc/tests/arm64-libc.c
     ] ++ map zeroSources [ ../../cc ../../as ../../ld ../../ar ../../lib ]);
   };
 in assert builtins.elem stage [ "musl" "busybox" "gcc" ];
@@ -38,9 +38,9 @@ pkgs.runCommand "zero-native-arm64-${stage}" {} ''
   ${if stage == "gcc" then ''
     cmp "$root/usr/bin/zero" zero/zero-arm64
   '' else ''
-    cp zero-cc/cc/tests/arm64-{abi,abi-main,libc}.c "$root/tmp"
+    cp zero-cc/cc/tests/{abi-arm64,abi-main-arm64,arm64-libc}.c "$root/tmp"
     enter() { "$root/bootstrap/zero-root" run "$root" "$@"; }
-    enter /zero-tools/cc/cc --sysroot=/ /tmp/arm64-abi.c /tmp/arm64-abi-main.c -o /tmp/abi
+    enter /zero-tools/cc/cc --sysroot=/ /tmp/abi-arm64.c /tmp/abi-main-arm64.c -o /tmp/abi
     enter /tmp/abi
     enter /zero-tools/cc/cc --sysroot=/ /tmp/arm64-libc.c -o /tmp/libc-check
     enter /tmp/libc-check

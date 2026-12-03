@@ -20,7 +20,7 @@
   (mkdir "bootstrap")
   (copy "/proc/self/exe" "bootstrap/zero")
   (checked (boot_chmod "bootstrap/zero" 365) "chmod starting interpreter")
-  (copy (path repo (if (equal (tool_arch) "arm64") "zero/zero-arm64" "zero/zero")) "bootstrap/expected-zero")
+  (copy (path repo (join "zero/zero-" (tool_arch))) "bootstrap/expected-zero")
   (copy (path repo "zero/zero.c") "bootstrap/zero.c")
   (copy (path repo "zero/image.ld") "bootstrap/image.ld")
   (let extras (words (buffer) "busybox.config busybox.files busybox.applets build-tools.sh text-tools.sh gcc.sh gcc-4.7-time.sed rebuild.sh strip-sections.c smoke.zero system.sh"))
@@ -38,8 +38,8 @@
   (bundle repo "cc" (join "zero-cc/cc/driver.zero zero-cc/cc/driver-" suffix))
   (let frontend "zero-cc/cc/token.zero zero-cc/cc/preprocess.zero zero-cc/cc/types.zero zero-cc/cc/expr.zero zero-cc/cc/fp-literal.zero ")
   (let backend (if (equal (tool_arch) "arm64")
-    "zero-cc/cc/emit.zero zero-cc/cc/init.zero zero-cc/cc/complex.zero zero-cc/cc/fp-constant-arm64.zero zero-cc/cc/codegen-arm64.zero zero-cc/cc/asm-arm64.zero"
-    "zero-cc/cc/float.zero zero-cc/cc/complex.zero zero-cc/cc/emit.zero zero-cc/cc/codegen.zero zero-cc/cc/abi.zero zero-cc/cc/init.zero zero-cc/cc/asm.zero"))
+    "zero-cc/cc/emit.zero zero-cc/cc/init.zero zero-cc/cc/complex.zero zero-cc/cc/float-arm64.zero zero-cc/cc/codegen-arm64.zero zero-cc/cc/asm-arm64.zero"
+    "zero-cc/cc/float-x86_64.zero zero-cc/cc/complex.zero zero-cc/cc/emit.zero zero-cc/cc/codegen-x86_64.zero zero-cc/cc/abi-x86_64.zero zero-cc/cc/init.zero zero-cc/cc/asm-x86_64.zero"))
   (bundle repo "cc1" (join frontend (join backend " zero-cc/cc/cc.zero"))))
 
 (defun main ()
