@@ -43,7 +43,8 @@ On x86-64 Linux, run the seed straight from the checkout. This prints `42`.
 echo '(defun main () (+ 40 2))' | ./zero/zero
 ```
 
-To bootstrap the whole system, prepare the sources, then run
+Run `make` at the repository root to build the compilers and tools for your
+machine. To bootstrap the whole system, prepare the sources, then run
 the offline build from the same checkout. Use new directories for both paths.
 
 ```sh
@@ -60,3 +61,8 @@ builtins, and execution rules. You can also explore the [interpreter](zero/READM
 ## AI notice
 
 We used AI tools to write and review code in this project.
+
+## License
+
+Zero, zeroc, and zero-cc use the [BSD 2-Clause License](LICENSE). The upstream
+software built during the bootstrap has its own licenses.

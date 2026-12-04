@@ -3,8 +3,10 @@
 This package contains the assembler, archiver, static linker and C compiler
 written in Zero. The source release includes the sibling `zero` and `zeroc` directories.
 The zero-cc binary release includes the native tools and a musl sysroot.
-In the source tree, run `make` here to build all six native tools, starting from `../zero/zero`.
-The native Zero compiler used in this build lives at `build/zeroc`.
+Run `make` here or at the repository root to build all six tools from the seed
+for your machine. On x86-64 the C compiler is `zero-cc/cc/cc` and the Zero
+compiler is `zero-cc/build/zeroc`, relative to the repository root. On ARM64
+all six tools are in `zero-cc/build/arm64/bin/`.
 
 ## Compatibility
 
@@ -30,8 +32,7 @@ The native Zero compiler used in this build lives at `build/zeroc`.
 
 `make arm64` on x86-64 builds both cross compilers and native ARM64 tools
 under `build/arm64`. For example, `build/arm64/cross/cc-arm64 -c hello.c`
-produces an AArch64 ELF object. On ARM64, `make arm64` starts from the
-ARM64 seed and builds the native tools in `build/arm64/bin`. The CI archive
+produces an AArch64 ELF object. On ARM64, plain `make` builds the native tools. The CI archive
 contains the same tools. Keep the front end, assembler and linker alongside
 the driver.
 
@@ -43,7 +44,7 @@ libgcc sources alongside the first static musl library. It uses zero-cc to
 build Linaro GCC 4.7, then builds GCC 9.5 and GCC 16.2 on ARM64.
 [Run the independent ARM64 bootstrap](../bootstrap/README.md#independent-arm64-bootstrap).
 
-## Compile C
+## Compile C on x86-64
 
 ```sh
 cc/cc -E cc/tests/freestanding.c
@@ -59,7 +60,8 @@ files.
 
 ## Verify the bootstrap
 
-`make check` runs each tool's tests. It links the C seed object with the
+On ARM64, `make check` rebuilds each tool twice and runs the GNU tool and C ABI
+interoperability tests. On x86-64, `make check` runs each tool's tests. It links the C seed object with the
 repository linker and checks that the resulting interpreter compiles `zeroc`
 to the same assembly as the packaged seed. `make check-bootstrap` rebuilds `zeroc`, `as`, `ld`, `ar`, `cc`,
 and `cc1` twice and compares their executables byte for byte.

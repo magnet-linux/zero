@@ -6,6 +6,7 @@ let
   repo = lib.fileset.toSource {
     root = ../../..;
     fileset = lib.fileset.unions [
+      ../../../Makefile ../../../LICENSE
       ../../../bootstrap/arm64.sh
       ../../../zero/zero
       ../../../zero/zero-x86_64
@@ -41,9 +42,11 @@ let
   in arm.fetchurl { url = builtins.elemAt row 1; sha256 = builtins.head row; };
 
   nativeStage = arm.runCommand "zero-arm64-independent-seed-stage" {} ''
-    sh ${repo}/bootstrap/arm64.sh "$TMPDIR/stage"
+    cp -r ${repo} checkout
+    chmod -R u+w checkout
+    make -C checkout
     mkdir "$out"
-    cp -r "$TMPDIR/stage/"{bin,src} "$out/"
+    cp -r checkout/zero-cc/build/arm64/{bin,src} "$out/"
   '';
   native = arm.runCommand "zero-arm64-native-bootstrap-tests" {
     nativeBuildInputs = [ arm.stdenv.cc ];
@@ -53,7 +56,7 @@ let
     tar xf ${musl}
     sh ${repo}/zero-cc/cc/tests/arm64-musl.sh "$TMPDIR/tools/bin/cc-arm64" "$PWD/musl-1.2.5"
     mkdir "$out"
-    tar -C "$TMPDIR/tools" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - bin |
+    tar -C "$TMPDIR/tools" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - bin -C ${repo} LICENSE |
       gzip -n > "$out/zero-tools-arm64.tar.gz"
   '';
 in { inherit cross nativeStage native; }

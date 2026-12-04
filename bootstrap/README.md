@@ -111,8 +111,9 @@ inside the root. Run these commands from the checkout.
 
 ## ARM64 tools
 
-On either ARM64 or x86-64 Linux, the following command uses the seed for that machine to build
-`zeroc-arm64`, `cc-arm64`, `cc1-arm64`, `as-arm64`, `ld-arm64`, and `ar`.
+On ARM64 Linux, run `make` at the repository root to build `zeroc-arm64`,
+`cc-arm64`, `cc1-arm64`, `as-arm64`, `ld-arm64`, and `ar` from the native
+seed. To build and package these tools on x86-64, run
 
 ```sh
 make -C zero-cc arm64
@@ -142,7 +143,6 @@ run `sh zero-cc/cc/tests/arm64-musl.sh native/bin/cc-arm64 /path/to/musl-1.2.5`.
 The ARM64 Actions workflow builds the tools from the checked-in ARM64 seed,
 runs these checks, and uploads
 `zero-tools-arm64.tar.gz`. Manual runs offer the independent `musl`, `busybox`, and `gcc` stages.
-Selecting `cross` builds the ARM64 distribution on x86-64 and verifies it on an ARM64 runner.
 
 ## Running the bootstraps with Nix
 
@@ -160,53 +160,4 @@ x86-64 job. It can run in an ARM64 QEMU guest.
 
 ```sh
 nix-build zero-cc/tests/bootstrap/arm64.nix -A native
-```
-
-To cross-build the ARM64 GCC distribution, run the following on x86-64.
-The derivation first builds the x86-64 GCC from Zero, then uses that compiler
-inside the offline root to build ARM64 musl, BusyBox, binutils and GCC.
-
-```sh
-nix-build zero-cc/tests/bootstrap/system-arm64.nix --cores 8
-```
-
-Copy `result/zero-gcc-musl-arm64-linux.tar.gz` into a directory named
-`cross-system` in the ARM64 checkout. Run these commands there to rebuild
-the ARM64 seed inside the distribution, test a C++ program using
-`std::vector`, and run the zlib, Lua, PCRE2, SQLite and BusyBox suites.
-
-```sh
-verified=$(nix-build zero-cc/tests/bootstrap/verify-arm64.nix --arg system ./cross-system --no-out-link)
-nix-build zero-cc/tests/upstream/arm64.nix --arg system "builtins.storePath \"$verified\"" -A all --keep-going
-```
-
-### GCC 4.7 backport
-
-Linaro shipped an AArch64 backend for GCC 4.7 that can be built with a C
-compiler. On x86-64 the experiment uses the project's zero-cc to build
-that GCC, then uses GCC 4.7 to build ARM64 musl, libstdc++, BusyBox and an
-ARM64-hosted copy of GCC 4.7. The result contains the cross compiler and its
-sysroot in `linaro-cross-musl-arm64.tar.gz`. The `gcc-linaro-musl-arm64.tar.gz`
-archive contains the ARM64 development root. The build runs a C program and
-a C++ program under QEMU and includes both executables as `smoke-c` and `smoke-cxx`.
-Select `cross` and enable `linaro` when starting the ARM64 Actions workflow to publish both
-archives as workflow artifacts and rebuild GCC 4.7 with itself on the ARM64 runner.
-
-```sh
-nix-build zero-cc/tests/bootstrap/linaro-cross-arm64.nix --cores 8
-```
-
-To try building Linaro GCC on ARM64 itself, run the following on ARM64 with
-the verified GCC distribution from above. This checks the backport with a
-native C compiler from the cross-bootstrap.
-
-```sh
-nix-build zero-cc/tests/bootstrap/linaro-arm64.nix --arg system "builtins.storePath \"$verified\"" --cores 8
-```
-
-To use the backport itself as the starting compiler, copy
-`gcc-linaro-musl-arm64.tar.gz` into a `linaro-system` directory on ARM64 and run
-
-```sh
-nix-build zero-cc/tests/bootstrap/linaro-arm64.nix --arg system ./linaro-system --argstr archiveName gcc-linaro-musl-arm64.tar.gz --cores 8
 ```

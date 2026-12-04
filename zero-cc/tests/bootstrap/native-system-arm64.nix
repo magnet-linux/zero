@@ -48,6 +48,7 @@ pkgs.runCommand "zero-native-arm64-${stage}" {} ''
   ''}
   mkdir "$out"
   ${if stage == "gcc" then ''
+    install -Dm644 ${../../../LICENSE} "$root/usr/share/licenses/zero/LICENSE"
     tar -C "$root" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - . |
       gzip -n > "$out/zero-gcc-musl-arm64-linux.tar.gz"
   '' else ''touch "$out/passed"''}

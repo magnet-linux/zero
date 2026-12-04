@@ -16,6 +16,7 @@ in pkgs.runCommand "zero-bootstrap-x86_64-linux" {} ''
   cd ${repo}
   zero/zero bootstrap/bootstrap.zero "$TMPDIR/sources" "$TMPDIR/root" "$NIX_BUILD_CORES" gcc
   cmp "$TMPDIR/root/usr/bin/zero" zero/zero-x86_64
+  install -Dm644 ${../../../LICENSE} "$TMPDIR/root/usr/share/licenses/zero/LICENSE"
   mkdir "$out"
   tar -C "$TMPDIR/root" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - . |
     gzip -n > "$out/zero-gcc-musl-x86_64-linux.tar.gz"

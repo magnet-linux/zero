@@ -31,6 +31,7 @@ mkdir "$work/packages/$cc/sysroot"
     tar -C "$work/packages/$cc/sysroot" -xf -
 diff -r "$musl/usr" "$work/packages/$cc/sysroot/usr"
 install -D -m 644 "$sources/musl-1.2.5/COPYRIGHT" "$work/packages/$cc/share/licenses/musl/COPYRIGHT"
+install -D -m 644 LICENSE "$work/packages/$cc/share/licenses/zero/LICENSE"
 
 # Select the BusyBox applets by name. The final root also has GNU tools in /bin.
 mkdir -p "$work/packages/$bb/bin"
@@ -51,6 +52,7 @@ tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
     -C "$sources" -cf - busybox-1.38.0 | gzip -n > "$share/src/busybox-1.38.0.tar.gz"
 cp -a "$share/." "$work/packages/$gcc/usr/share/"
 licenses="$work/packages/$gcc/usr/share/licenses"
+install -D -m 644 LICENSE "$licenses/zero/LICENSE"
 for project in gcc-16.2.0 binutils-2.40 make-4.2.1 sed-4.9 m4-1.4.19 gmp-6.3.0 mpfr-4.2.2 mpc-1.3.1; do
     mkdir -p "$licenses/$project"
     cp "$sources/$project"/COPYING* "$licenses/$project/"

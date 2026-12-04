@@ -8,7 +8,30 @@ TOOLS := as/as ld/ld ar/ar $(COMPILER) cc/cc cc/cc1
 .DELETE_ON_ERROR:
 .PHONY: all arm64 check check-bootstrap clean
 X86_NAMES := as/as-x86_64 ld/ld-x86_64 cc/cc-x86_64
+HOST_ARCH := $(shell uname -m)
+ifeq ($(HOST_ARCH),aarch64)
+all: arm64
+check: all
+	sh tests/arm64-native.sh build/arm64
+check-bootstrap: check
+else ifeq ($(HOST_ARCH),x86_64)
 all: $(TOOLS) $(X86_NAMES)
+
+check: all
+	$(MAKE) -C ../zero build/interpreter.o
+	cd ../zero && ZEROC=../zero-cc/build/zeroc ZERO_AS=../zero-cc/as/as ZERO_LD=../zero-cc/ld/ld sh lib/tests/check.sh
+	sh as/tests/check.sh
+	sh ld/tests/check.sh
+	sh ar/tests/check.sh
+	cd ../zeroc && ZEROC=../zero-cc/build/zeroc ZERO_AS=../zero-cc/as/as ZERO_LD=../zero-cc/ld/ld sh tests/check.sh
+	sh cc/tests/check.sh
+
+check-bootstrap: all
+	sh tests/bootstrap.sh
+else
+all check check-bootstrap:
+	@echo "Unsupported build machine: $(HOST_ARCH)" >&2; exit 1
+endif
 
 $(X86_NAMES): %-x86_64: %
 	ln -sf $(notdir $<) $@
@@ -68,18 +91,6 @@ build/cc.o build/cc1.o: build/%.o: build/%.s as/as
 cc/cc cc/cc1: cc/%: build/%.o ld/ld
 	ld/ld -o $@.tmp $<
 	mv $@.tmp $@
-
-check: all
-	$(MAKE) -C ../zero build/interpreter.o
-	cd ../zero && ZEROC=../zero-cc/build/zeroc ZERO_AS=../zero-cc/as/as ZERO_LD=../zero-cc/ld/ld sh lib/tests/check.sh
-	sh as/tests/check.sh
-	sh ld/tests/check.sh
-	sh ar/tests/check.sh
-	cd ../zeroc && ZEROC=../zero-cc/build/zeroc ZERO_AS=../zero-cc/as/as ZERO_LD=../zero-cc/ld/ld sh tests/check.sh
-	sh cc/tests/check.sh
-
-check-bootstrap: all
-	sh tests/bootstrap.sh
 
 clean:
 	$(RM) -r build $(TOOLS) $(X86_NAMES)
