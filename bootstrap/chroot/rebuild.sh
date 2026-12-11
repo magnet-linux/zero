@@ -1,14 +1,14 @@
 set -eu
 cd /build
 case $(uname -m) in
-    aarch64) set -- -mgeneral-regs-only ;;
-    x86_64) set -- -m64 -momit-leaf-frame-pointer -fno-tree-forwprop -fno-guess-branch-probability \
-                -fno-inline-functions-called-once -fno-optimize-sibling-calls ;;
+    aarch64) set -- -mgeneral-regs-only -mcmodel=tiny -fno-guess-branch-probability \
+                 -fno-shrink-wrap -fno-thread-jumps ;;
+    x86_64) set -- -m64 -fno-jump-tables ;;
     *) exit 1 ;;
 esac
-gcc "$@" -std=gnu11 -Oz -ffreestanding -fPIC -fno-stack-protector \
-    -fno-asynchronous-unwind-tables -fomit-frame-pointer \
-    -ffunction-sections -fdata-sections \
+gcc "$@" -std=gnu11 -Oz -ffreestanding -fno-pie -fno-stack-protector \
+    -fno-asynchronous-unwind-tables -fno-unwind-tables -fomit-frame-pointer \
+    -fno-tree-forwprop -fno-tree-dominator-opts -fno-optimize-sibling-calls \
     -c /bootstrap/zero.c -o interpreter.o
 ld -T /bootstrap/image.ld -o /usr/bin/zero interpreter.o
 gcc /bootstrap/strip-sections.c -o strip-sections

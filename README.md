@@ -1,7 +1,8 @@
 # Zero
 
-Zero is an interpreter for a small language. Its smallest seed fits in **less than 4 KiB**. Its companion C compiler,
-**zero-cc**, is written in that language. Together they can build a modern
+Zero is an interpreter for a small language. Its x86-64 and ARM64 Linux seeds
+each fit in **less than 4 KiB** and come from the same [C source](zero/zero.c).
+Its companion C compiler, **zero-cc**, is written in Zero. Together they can build a modern
 Linux software system from source, including GCC, the GNU C and C++ compiler.
 
 ## From seed to GCC

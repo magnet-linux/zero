@@ -4,10 +4,13 @@
 #include <fcntl.h>
 #include <stdint.h>
 #include <unistd.h>
+/* A host trimming a cross build can supply the target's ELF machine ID. */
+#ifndef SEED_MACHINE
 #if defined(__aarch64__)
 #define SEED_MACHINE EM_AARCH64
 #elif defined(__x86_64__)
 #define SEED_MACHINE EM_X86_64
+#endif
 #endif
 int main(int argc, char **argv)
 {

@@ -9,20 +9,42 @@ echo "(defun main () (+ 40 2))" | ./zero
 make check
 ```
 
-`./zero` points to the x86-64 seed, `./zero-x86_64`. This executable is less than 4 KiB and its SHA-256 is
-`d83bae9beccc2e02dfe55edc4c2bf7ce902d863cb07767d0b2743818e021ca61`.
-`make rebuild-seed` writes a development rebuild to `build/zero`.
-The sibling [zeroc package](../zeroc/README.md) compiles Zero programs to assembly.
+## Interpreter seeds
 
-On ARM64 Linux, run the same programs with `./zero-arm64`. Its seed is built
-from the same C source. The full bootstrap on each architecture uses its own GCC
-to rebuild the interpreter and compares it byte for byte with the committed seed.
-[Bootstrap instructions](../bootstrap/README.md)
+`./zero` points to `./zero-x86_64`. On ARM64 Linux use `./zero-arm64`.
+Both are freestanding Linux executables built from [zero.c](zero.c). Sizes include
+the ELF and program headers.
+
+| Seed | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `zero-x86_64` | 3,274 | `47c23f46a0ab93e2d54c980472daf667fb28e7345633dc9f18bda114b7751ab7` |
+| `zero-arm64` | 3,760 | `91a7289c1b4049ba783a59f47f79d9c5f441f911d4fc693a77e98a4b999713c2` |
+
+The interpreter checks all declarations and branches before running `main`.
+Syntax, binding and arity errors share a short `invalid program` diagnostic
+with a line number. Division by zero, bad argument indices and depth limits
+keep their own messages.
+
+`make check` tests the committed seed for the host architecture.
+`make rebuild-seed` uses GCC and GNU ld to write a development build to
+`build/zero`. `make check-rebuild` runs the same tests on it. Older linkers
+use the bootstrap's [section stripper](../bootstrap/chroot/strip-sections.c).
+For GCC versions without `-Oz`, use `make check-rebuild SEED_OPT=-Os`.
+Host compiler versions can produce different bytes. The
+[full bootstrap](../bootstrap/README.md) uses its own GCC on each architecture
+and compares the result byte for byte with the committed seed.
+
+For an independent starting interpreter with the system linker's normal
+layout, use `make build/host-zero CC=gcc` or `make build/host-zero CC=clang`.
+Run `make check SEED=./build/host-zero` to test it. The compact build uses
+GCC's global register variables to avoid a writable data segment.
 
 ## Language and libraries
 
 The [language specification](spec.md) describes Zero’s syntax, functions,
-scopes, and builtins. `lib/memory.zero` supplies `(alloc words)` and `(free p)`. Each successful
+scopes, and builtins. The sibling [zeroc package](../zeroc/README.md)
+compiles Zero programs to assembly. `lib/memory.zero` supplies
+`(alloc words)` and `(free p)`. Each successful
 allocation returns zero-initialized storage in units of eight bytes. Pass the
 original pointer to `free` once, including for a zero-word allocation. These
 are ordinary library calls. An allocation failure prints an error message and

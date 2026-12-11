@@ -4,7 +4,7 @@ assembler=${ZERO_AS:-as}
 linker=${ZERO_LD:-ld}
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
-cat lib/linux-x86_64.zero lib/memory.zero lib/tests/memory.zero > "$t/memory.zero"
+cat "lib/linux-${2:-x86_64}.zero" lib/memory.zero lib/tests/memory.zero > "$t/memory.zero"
 check_memory() {
     test "$("$@" test)" = 42
     for mode in negative overflow mapping; do
@@ -18,7 +18,7 @@ check_memory() {
         test "$(cat "$t/error")" = "$message"
     done
 }
-check_memory ./zero "$t/memory.zero"
+check_memory "${1:-./zero}" "$t/memory.zero"
 if [ -n "${ZEROC:-}" ]; then
     "$ZEROC" -o "$t/memory.s" "$t/memory.zero"
     "$assembler" -o "$t/memory.o" "$t/memory.s"

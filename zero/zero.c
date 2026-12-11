@@ -17,71 +17,72 @@ typedef uint64_t W;
 typedef unsigned char Byte;
 typedef W (*Native)(W, W, W, W, W, W);
 typedef struct Node Node;
-typedef struct Fn Fn;
 typedef struct Name Name;
 typedef struct Bind Bind;
 struct Node {
-    W tag, val;
+    // A syntax tag, a builtin number, or the address of an interned Name.
+    W tag;
+    union {
+        W val;
+        Native code;
+    };
     Node *child, *next;
-    int line;
-};
-struct Fn {
-    Fn *next;
-    W name;
-    Node *params, *body;
-    Native code;
+    unsigned line;
 };
 struct Name {
     Name *next;
-    char text[];
+    // The parameter list is the function record. Its next node starts
+    // the body and its otherwise unused value holds a defasm entry.
+    Node *fn;
+    const char *text;
 };
 struct Bind {
     Bind *next;
     W id, val;
 };
 struct state {
-    Byte *p, *end, *heap;
-    size_t avail;
-    Fn *fns;
+    Byte *p, *end;
+    Byte *heap, *limit;
     Name *names;
-    int line, at, checking, depth, argc;
+    Bind *env;
+    unsigned line, checking, depth;
+    W argc;
     char **argv;
 };
-// Native functions must preserve the register holding the interpreter state.
-#ifdef __aarch64__
+// The compact GCC link has no writable globals. Keep g in a callee-saved
+// register, which native functions must preserve. Clang's host build uses
+// ordinary storage because it cannot reserve these registers globally.
+#if defined(__clang__)
+static struct state *g;
+#elif defined(__aarch64__)
 register struct state *g asm("x19");
+#else
+register struct state *g asm("rbx");
+#endif
 
-// Freestanding GCC can lower structure initialization and variable-size
-// copies to these routines, even when the source uses compiler builtins.
-void *memcpy(void *dst, const void *src, size_t n) {
-    Byte *d = dst;
-    const Byte *s = src;
-    while (n--)
-        *d++ = *s++;
-    return dst;
-}
-void *memset(void *dst, int value, size_t n) {
-    Byte *d = dst;
-    while (n--)
-        *d++ = value;
-    return dst;
-}
-
+#ifdef __aarch64__
 static inline long sys6(long nr, long a, long b, long c, long d, long e, long f) {
     register long x8 asm("x8") = nr, x0 asm("x0") = a, x1 asm("x1") = b,
                   x2 asm("x2") = c, x3 asm("x3") = d, x4 asm("x4") = e, x5 asm("x5") = f;
     asm volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x5) : "memory", "cc");
     return x0;
 }
-#define sys3(n,a,b,c) sys6(n,a,b,c,0,0,0)
-#define sys1(n,a) sys3(n,a,0,0)
-#define open_input(p) sys6(56,-100,(long)(p),0,0,0,0)
+static inline long sys3(long nr, long a, long b, long c) {
+    register long x8 asm("x8") = nr, x0 asm("x0") = a, x1 asm("x1") = b, x2 asm("x2") = c;
+    asm volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2) : "memory", "cc");
+    return x0;
+}
+static inline long sys1(long nr, long a) {
+    register long x8 asm("x8") = nr, x0 asm("x0") = a;
+    asm volatile("svc #0" : "+r"(x0) : "r"(x8) : "memory", "cc");
+    return x0;
+}
+// openat(AT_FDCWD, path, O_RDONLY) ignores the mode argument.
+#define open_input(p) sys3(56, -100, (long)(p), 0)
 enum { NR_exit = 93, NR_write = 64, NR_read = 63, NR_close = 57, NR_mprotect = 226 };
 #else
-#define open_input(p) sys3(2,(long)(p),0,0)
+#define open_input(p) sys3(2, (long)(p), 0, 0)
 enum { NR_exit = 60, NR_write = 1, NR_read = 0, NR_close = 3, NR_mprotect = 10 };
-register struct state *g asm("rbx");
-
 static inline long sys3(long nr, long a, long b, long c) {
     asm volatile("syscall" : "+a"(nr) : "D"(a), "S"(b), "d"(c) : "rcx", "r11", "memory");
     return nr;
@@ -95,57 +96,31 @@ enum {
     LIST,
     NUM,
     STR,
-    MAIN,
-    DEFUN,
-    DEFASM,
-    LET,
-    DEFER,
-    SET,
-    IF,
-    WHILE,
-    DO,
-    ADD,
-    SUB,
-    EQ,
-    LT,
-    LOAD,
-    STORE,
-    OFFSET,
-    ARGC,
-    ARGV,
-    BYTE,
-    STORE8,
-    MUL,
-    DIV,
-    AND,
-    OR,
-    XOR,
-    SHL,
-    SHR,
-    SAR
+    ADD, SUB, EQ, LT,
+    STORE, OFFSET, BYTE, STORE8, MUL, DIV, AND, OR, XOR, SHL, SHR, SAR,
+    LOAD, ARGV, ARGC, IF,
+    DEFUN, DEFASM, LET, DEFER, SET, WHILE, DO
 };
+// The first four spellings cannot name locals. Eager builtins are
+// ordered by decreasing arity, followed by the special forms.
 static const char names[] __attribute__((aligned(1))) =
-    "main\0defun\0defasm\0let\0defer\0set\0if\0while\0do\0"
-    "+\0-\0=\0<"
-    "\0load\0store\0offset\0argc\0argv\0byte\0store8\0mul\0udiv\0and\0or\0xor\0shl\0shr\0sar";
-static const char arity[]
-    __attribute__((aligned(1))) = {2, 2, 2, 2, 1, 2, 2, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2};
+    "+\0-\0=\0<\0store\0offset\0byte\0store8\0mul\0udiv\0and\0or\0xor\0shl\0shr\0sar\0"
+    "load\0argv\0argc\0if\0defun\0defasm\0let\0defer\0set\0while\0do";
 static __attribute__((noreturn)) void quit(int status) {
     sys1(NR_exit, status);
     __builtin_unreachable();
 }
-static __attribute__((noinline)) int len(const char *s) {
-    const char *p = s;
-    while (*p)
-        ++p;
-    return p - s;
+static __attribute__((noinline)) const char *strend(const char *s) {
+    while (*s)
+        ++s;
+    return s;
 }
 static __attribute__((noinline)) int equal(const char *a, const char *b) {
     while (*a && *a == *b)
         ++a, ++b;
     return *a == *b;
 }
-static __attribute__((noinline)) void out(int fd, const char *s, int n) {
+static __attribute__((noinline)) void out(long fd, const char *s, size_t n) {
     while (n) {
         long k = sys3(NR_write, fd, (long)s, n);
         if (k == -4)
@@ -156,9 +131,11 @@ static __attribute__((noinline)) void out(int fd, const char *s, int n) {
         n -= k;
     }
 }
-static void text(int fd, const char *s) { out(fd, s, len(s)); }
-static void dec(int fd, int64_t v) {
+// The result on stdout ends with a newline. A diagnostic continues after its line number.
+static void dec(long fd, int64_t v) {
     char buf[21], *end = buf + sizeof buf, *p = end;
+    if (fd == 1)
+        *--p = '\n';
     W n = v < 0 ? 0 - (W)v : (W)v;
     do {
         *--p = '0' + n % 10;
@@ -168,73 +145,20 @@ static void dec(int fd, int64_t v) {
         *--p = '-';
     out(fd, p, end - p);
 }
-enum Error {
-    ERR_OUT_OF_MEMORY,
-    ERR_MPROTECT_FAILED,
-    ERR_INVALID_IDENTIFIER,
-    ERR_INVALID_WORD_LITERAL,
-    ERR_INVALID_QUOTED_LITERAL,
-    ERR_DEPTH_LIMIT_EXCEEDED,
-    ERR_UNBALANCED_PARENTHESES,
-    ERR_INVALID_DECLARATION,
-    ERR_DUPLICATE_OR_RESERVED_NAME,
-    ERR_MAX_SIX_PARAMETERS,
-    ERR_EXPECTED_LITERAL_BYTES,
-    ERR_UNBOUND_NAME,
-    ERR_DUPLICATE_BINDING,
-    ERR_WRONG_NUMBER_OF_ARGUMENTS,
-    ERR_INVALID_LET,
-    ERR_EXPECTED_OPERATOR_NAME,
-    ERR_UNKNOWN_FUNCTION,
-    ERR_ARGUMENT_INDEX_OUT_OF_BOUNDS,
-    ERR_DIVISION_BY_ZERO,
-    ERR_SOURCE_I_O_FAILED,
-    ERR_EXPECTED_MAIN_FUNCTION
-};
-
-// Three five-bit alphabet indices per word. Index zero terminates a message.
-static __attribute__((noreturn)) void fail(enum Error index) {
-    static const unsigned short messages[] = {
-        0x6754, 0x3281, 0x2e41, 0x5e92, 0x481e, 0x52f5, 0x2579, 0x3039, 0x45e7, 0x14b,  0x6e6f,
-        0x3e27, 0x3c2a, 0x4d6a, 0x31f9, 0x5d6f, 0x4de0, 0x44fb, 0x54f,  0x5e9c, 0x442a, 0x2f2f,
-        0x44f7, 0x4de0, 0x44fb, 0x54f,  0x5356, 0x2979, 0x3e21, 0x5d79, 0x227,  0x556a, 0x5d9,
-        0x49f1, 0x72f,  0x27ab, 0x296b, 0x14b,  0x227a, 0x1e27, 0x2d33, 0x542a, 0x2ee7, 0x3b33,
-        0x2f0b, 0x3c18, 0x1f73, 0x29f1, 0x2d41, 0x1e29, 0x64f7, 0x4e8f, 0x6940, 0x3e35, 0x64e9,
-        0x502b, 0x5c37, 0x2f0b, 0x2f77, 0x4c2a, 0x2e47, 0x1e40, 0x603d, 0x7af,  0x5cf5, 0x2e47,
-        0x5d79, 0x2c18, 0x2ebd, 0x2f29, 0x442a, 0x2f2f, 0x44f7, 0x7901, 0x6179, 0x4f40, 0x6a88,
-        0x553,  0x48f3, 0x280b, 0x46ba, 0x1d2f, 0x579,  0x4de8, 0x4dea, 0x700d, 0x4e97, 0x4c2d,
-        0x225a, 0x6eb,  0x594,  0x36e7, 0x2e5a, 0x6333, 0x4de0, 0x44fb, 0x54f,  0x6571, 0x7560,
-        0x2575, 0x2979, 0x5681, 0x1eeb, 0x5e99, 0x1e61, 0x172,  0x427a, 0x7293, 0x3033, 0x267a,
-        0x51f9, 0x1c13, 0x69b7, 0x4d72, 0x3c39, 0x2d53, 0x503d, 0x73a,  0x594,  0x6a88, 0x6153,
-        0x3d40, 0x61fb, 0x4e8f, 0x7901, 0x2fe1, 0x297,  0x6a98, 0x2d37, 0x10a1, 0x3026, 0x45e7,
-        0x14b,  0x57ab, 0x652b, 0x54b,  0x3cf2, 0x3033, 0x267a, 0x51f9, 0x833,  0x3,
-    };
-    text(2, "zero: ");
-    if (g->at) {
-        text(2, "line ");
-        dec(2, g->at);
-        text(2, ": ");
-    }
-    const unsigned short *p = messages;
-    for (;;) {
-        unsigned w = *p++;
-        for (int i = 3; i; --i, w >>= 5) {
-            unsigned k = w & 31;
-            if (!k) {
-                if (!index)
-                    goto done;
-                --index;
-            } else if (!index)
-                out(2, "\0 ()/IOabcdefghiklmnopqrstuvwxyz" + k, 1);
-        }
-    }
-done:
-    text(2, "\n");
+// Keep runtime errors distinct. All malformed programs share one diagnostic.
+static __attribute__((noreturn)) void die(const char *s) {
+    out(2, s, strend(s) - s);
     quit(1);
 }
+static __attribute__((noreturn)) void fail(const char *message) {
+    out(2, "zero: line ", sizeof("zero: line ") - 1);
+    dec(2, g->line);
+    die(message);
+}
+static __attribute__((noreturn)) void invalid(void) { fail(": invalid program\n"); }
 static void *mapped(long r) {
     if (r < 0)
-        fail(ERR_OUT_OF_MEMORY);
+        die("zero: system error\n");
     return (void *)r;
 }
 static void *map(size_t n) {
@@ -263,191 +187,176 @@ static void *grow(Byte *src, size_t cap) {
     return mapped(nr);
 #endif
 }
-static __attribute__((noinline)) void protect(void *p, size_t n, int prot) {
+static __attribute__((noinline)) void protect(void *p, size_t n, long prot) {
     if (sys3(NR_mprotect, (long)p, n, prot) < 0)
-        fail(ERR_MPROTECT_FAILED);
+        die("zero: system error\n");
 }
-static void *take(size_t n) {
-    n = (n + 7) & ~7UL;
-    if (n > g->avail) {
-        g->avail = n > 65536 ? n : 65536;
-        g->heap = map(g->avail);
+// A fresh mapping is already zeroed. Both record types fit a single slot.
+static void *take(void) {
+    _Static_assert(sizeof(Name) <= sizeof(Node), "name must fit in a node");
+    Byte *p = g->heap;
+    if (p == g->limit) {
+        p = map(2048 * sizeof(Node));
+        g->limit = p + 2048 * sizeof(Node);
     }
-    void *p = g->heap;
-    g->heap += n;
-    g->avail -= n;
+    g->heap = p + sizeof(Node);
     return p;
 }
 static int space(unsigned c) { return c == ' ' || c - 9 < 5; }
 static int digit(unsigned c) { return c - '0' < 10; }
 static int letter(unsigned c) { return (c | 32) - 'a' < 26 || c == '_'; }
-static int delim(unsigned c) { return !c || c == '"' || c - '\'' <= 2 || c == ';' || space(c); }
-static int peek(void) {
+static int delim(unsigned c) { return c <= 32 || c == '"' || c - '\'' <= 2 || c == ';'; }
+// Skip whitespace and comments, then consume the first byte of the next token.
+static int token(void) {
     Byte *p = g->p;
     for (;;) {
-        int c = *p;
+        int c = *p++;
         if (c == ';') {
             while (p < g->end && *p != '\n')
                 ++p;
         } else if (space(c)) {
-            ++p;
             g->line += c == '\n';
         } else {
-            if (!c && p != g->end)
-                fail(ERR_INVALID_IDENTIFIER);
+            if (!c && p - 1 != g->end)
+                invalid();
             g->p = p;
             return c;
         }
     }
 }
-static W symbol(char *s) {
-    int k = MAIN;
-    for (const char *p = names; *p; p += len(p) + 1, ++k)
+static W symbol(const char *s) {
+    int k = ADD;
+    for (const char *p = names; k <= DO; p = strend(p) + 1, ++k)
         if (equal(p, s))
             return k;
-    if (!letter(*s))
-        fail(ERR_INVALID_IDENTIFIER);
-    for (char *p = s + 1; *p; ++p)
+    // atom has already routed all initial digits to the number reader.
+    for (const char *p = s; *p; ++p)
         if (!digit(*p) && !letter(*p))
-            fail(ERR_INVALID_IDENTIFIER);
+            invalid();
     for (Name *i = g->names; i; i = i->next)
         if (equal(i->text, s))
             return (W)i;
-    int n = len(s) + 1;
-    Name *i = take(sizeof *i + n);
+    Name *i = take();
     i->next = g->names;
     g->names = i;
-    __builtin_memcpy(i->text, s, n);
+    i->text = s;
     return (W)i;
 }
-static void atom(Node *n) {
-    char *s = (char *)g->p;
-    while (!delim(*g->p))
-        g->p++;
-    int end = *g->p;
-    *g->p = 0;
-    if (digit(*s) || (*s == '-' && s[1])) {
-        int neg = *s == '-';
-        s += neg;
+static void atom(Node *n, int c) {
+    // Slide a word left one byte into the preceding separator. This
+    // leaves space for NUL without consuming the next token. A quoted
+    // literal also leaves its closing quote free, even with no escapes.
+    Byte *p = g->p - 1;
+    char *s = (char *)p - 1;
+    do {
+        p[-1] = *p;
+        ++p;
+    } while (!delim(*p));
+    p[-1] = 0;
+    g->p = p;
+    if (digit(c) || (c == '-' && s[1])) {
+        if (c == '-')
+            ++s;
         int64_t v = 0;
         do {
             unsigned d = *s - '0';
             if (d >= 10 || __builtin_mul_overflow(v, 10, &v) ||
                 __builtin_sub_overflow(v, (int64_t)d, &v))
-                fail(ERR_INVALID_WORD_LITERAL);
+                invalid();
         } while (*++s);
-        if (!neg && __builtin_sub_overflow((int64_t)0, v, &v))
-            fail(ERR_INVALID_WORD_LITERAL);
+        if (c != '-' && __builtin_sub_overflow((int64_t)0, v, &v))
+            invalid();
         n->tag = NUM;
         n->val = v;
     } else
         n->tag = symbol(s);
-    *g->p = end;
 }
 static void quote(Node *n, int q) {
-    Byte *start = g->p++, *dst = start;
+    Byte *start = g->p - 1, *dst = start, *src = g->p;
     int c;
-    while ((c = *g->p++) != q) {
+    while ((c = *src++) != q) {
         if (c < 32 && c != 9)
-            fail(ERR_INVALID_QUOTED_LITERAL);
+            invalid();
         if (c == '\\') {
-            c = *g->p++;
-            if (c == 't')
-                c = 9;
-            else if (c == 'n')
-                c = 10;
-            else if (c == 'r' && q == '\'')
-                c = 13;
-            else if (c == '0' && q == '\'')
-                c = 0;
-            else if (c != q && c != '"' && c != '\\')
-                fail(ERR_INVALID_QUOTED_LITERAL);
+            // The first four escapes are common to both literal kinds.
+            static const Byte escapes[][2] = {
+                {'\\', '\\'}, {'"', '"'}, {'n', '\n'}, {'t', '\t'},
+                {'\'', '\''}, {'r', '\r'}, {'0', '\0'}
+            };
+            int i = 0;
+            c = *src++;
+            while (escapes[i][0] != c) {
+                if (++i == (q == '"' ? 4 : 7))
+                    invalid();
+            }
+            c = escapes[i][1];
         }
         *dst++ = c;
     }
+    g->p = src;
     *dst = 0;
     n->tag = STR;
     n->val = (W)start;
     if (q == '\'') {
         if (dst != start + 1)
-            fail(ERR_INVALID_QUOTED_LITERAL);
+            invalid();
         n->tag = NUM;
         n->val = *start;
     }
 }
-static Node *parse(int c, int depth) {
-    Node *n = take(sizeof *n);
-    g->at = n->line = g->line;
-    if (depth > 512)
-        fail(ERR_DEPTH_LIMIT_EXCEEDED);
+static Node *parse(unsigned depth) {
+    int c = token();
+    if (!c) {
+        if (depth)
+            invalid();
+        return 0;
+    }
+    if (c == ')') {
+        if (!depth)
+            invalid();
+        return 0;
+    }
+    if (depth == 512)
+        fail(": depth limit exceeded\n");
+    Node *n = take();
+    n->line = g->line;
     if (c == '(') {
-        g->p++;
         Node **tail = &n->child;
-        while ((c = peek()) && c != ')') {
-            *tail = parse(c, depth + 1);
+        while ((*tail = parse(depth + 1)))
             tail = &(*tail)->next;
-        }
-        g->at = n->line;
-        if (!c)
-            fail(ERR_UNBALANCED_PARENTHESES);
-        g->p++;
-    } else if (c == ')')
-        fail(ERR_UNBALANCED_PARENTHESES);
-    else if (c == '\'' || c == '"')
+    } else if (c == '\'' || c == '"')
         quote(n, c);
     else
-        atom(n);
+        atom(n, c);
     return n;
 }
-static W ident(Node *n) {
-    if (!n || n->tag < MAIN || (n->tag >= ADD && n->tag <= LT))
-        fail(ERR_INVALID_IDENTIFIER);
-    return n->tag;
-}
-static Fn *find(W name) {
-    for (Fn *f = g->fns; f; f = f->next)
-        if (f->name == name)
-            return f;
-    return 0;
-}
-static __attribute__((noinline)) int count(Node *n) {
-    int i = 0;
+static __attribute__((noinline)) size_t count(Node *n) {
+    size_t i = 0;
     for (; n; n = n->next)
         i++;
     return i;
 }
 static void declare(Node *n) {
-    g->at = n->line;
     Node *h = n->child;
-    if (!h || (h->tag != DEFUN && h->tag != DEFASM))
-        fail(ERR_INVALID_DECLARATION);
-    W name = ident(h->next);
-    if ((name > MAIN && name <= SAR) || find(name))
-        fail(ERR_DUPLICATE_OR_RESERVED_NAME);
+    if (!h || (h->tag != DEFUN && h->tag != DEFASM) || !h->next || h->next->tag <= DO)
+        invalid();
+    Name *name = (Name *)h->next->tag;
     Node *p = h->next->next;
-    if (!p || p->tag != LIST)
-        fail(ERR_INVALID_DECLARATION);
-    Fn *f = take(sizeof *f);
-    f->next = g->fns;
-    g->fns = f;
-    f->name = name;
-    f->params = p->child;
-    f->body = p->next;
+    if (name->fn || !p || p->tag != LIST || !p->next)
+        invalid();
+    name->fn = p;
     if (h->tag == DEFASM) {
-        if (count(f->params) > 6)
-            fail(ERR_MAX_SIX_PARAMETERS);
-        int len = count(f->body);
-        if (!len)
-            fail(ERR_EXPECTED_LITERAL_BYTES);
+        if (count(p->child) > 6)
+            invalid();
+        size_t len = count(p->next);
 #ifdef __aarch64__
         if (len % 4)
-            fail(ERR_EXPECTED_LITERAL_BYTES);
+            invalid();
 #endif
         Byte *code = map(len), *dst = code;
-        for (Node *q = f->body; q; q = q->next) {
-            g->at = q->line;
+        for (Node *q = p->next; q; q = q->next) {
             if (q->tag != NUM || q->val > 255)
-                fail(ERR_EXPECTED_LITERAL_BYTES);
+                invalid();
             *dst++ = q->val;
         }
 #ifdef __aarch64__
@@ -460,149 +369,25 @@ static void declare(Node *n) {
         asm volatile("dsb ish\nisb" ::: "memory");
 #endif
         protect(code, len, 5);
-        f->code = (Native)code;
-    } else if (!f->body)
-        fail(ERR_INVALID_DECLARATION);
-}
-static Bind *lookup(Bind *b, W id) {
-    for (; b; b = b->next)
-        if (b->id == id)
-            break;
-    return b;
-}
-static Bind *local(Bind *b, Node *n) {
-    b = lookup(b, ident(n));
-    if (!b)
-        fail(ERR_UNBOUND_NAME);
-    return b;
-}
-static __attribute__((noinline)) Bind *bind(Bind *p, Bind *outer, Node *n, W val) {
-    W id = ident(n);
-    if (lookup(outer, id))
-        fail(ERR_DUPLICATE_BINDING);
-    p->next = outer;
-    p->id = id;
-    p->val = val;
-    return p;
-}
-static W eval(Node *n, Bind *env);
-static void need(Node *n, int k) {
-    if (count(n) != k)
-        fail(ERR_WRONG_NUMBER_OF_ARGUMENTS);
-}
-static W body(Node *n, Bind *env) {
-    W v = 0;
-    for (; n; n = n->next) {
-        g->at = n->line;
-        Node *head = n->child;
-        if (head && head->tag == LET) {
-            Node *a = head->next;
-            ident(a);
-            if (count(a) != 2)
-                fail(ERR_INVALID_LET);
-            v = eval(a->next, env);
-            env = bind(__builtin_alloca(sizeof(Bind)), env, a, v);
-        } else if (head && head->tag == DEFER) {
-            Node *a = head->next;
-            need(a, 1);
-            // Run the rest of the body before evaluating the cleanup with its original
-            // bindings.
-            v = body(n->next, env);
-            eval(a, env);
-            break;
-        } else
-            v = eval(n, env);
+        p->code = (Native)code;
     }
-    return v;
 }
-static W call(Fn *f, Node *args, Bind *caller, int declaration) {
-    Bind *env = 0;
-    W regs[6] = {0};
-    int i = 0;
-    for (Node *p = f->params; p; p = p->next) {
-        W v = 0;
-        if (!declaration) {
-            if (!args)
-                fail(ERR_WRONG_NUMBER_OF_ARGUMENTS);
-            v = eval(args, caller);
-            args = args->next;
+// Look up a visible binding, or add a fresh one to the current scope.
+static Bind *binding(Bind *env, Node *n, Bind *fresh) {
+    W id = n->tag;
+    for (Bind *b = env; b; b = b->next)
+        if (b->id == id) {
+            if (fresh)
+                invalid();
+            return b;
         }
-        if (!g->checking || declaration)
-            env = bind(__builtin_alloca(sizeof(Bind)), env, p, v);
-        if (f->code)
-            regs[i++] = v;
-    }
-    if (args)
-        fail(ERR_WRONG_NUMBER_OF_ARGUMENTS);
-    // A validation-time call checks its arguments. Its declaration is checked separately.
-    if (g->checking && !declaration)
-        return 0;
-    if (++g->depth > 512)
-        fail(ERR_DEPTH_LIMIT_EXCEEDED);
-    W v = 0;
-    if (!f->code)
-        v = body(f->body, env);
-    else if (!g->checking)
-        v = f->code(regs[0], regs[1], regs[2], regs[3], regs[4], regs[5]);
-    --g->depth;
-    return v;
+    if (!fresh || id <= LT)
+        invalid();
+    fresh->next = env;
+    fresh->id = id;
+    return fresh;
 }
-static W eval(Node *n, Bind *env) {
-    g->at = n->line;
-    if (n->tag == NUM || n->tag == STR)
-        return n->val;
-    if (n->tag)
-        return local(env, n)->val;
-    Node *h = n->child;
-    if (!h || !h->tag)
-        fail(ERR_EXPECTED_OPERATOR_NAME);
-    W op = h->tag;
-    Node *a = h->next;
-    if (op == SET) {
-        need(a, 2);
-        Bind *b = local(env, a);
-        return b->val = eval(a->next, env);
-    }
-    if (op == DO) {
-        if (!a)
-            fail(ERR_WRONG_NUMBER_OF_ARGUMENTS);
-        return body(a, env);
-    }
-    if (op == WHILE) {
-        if (!a || !a->next)
-            fail(ERR_WRONG_NUMBER_OF_ARGUMENTS);
-        while (eval(a, env) || g->checking) {
-            body(a->next, env);
-            if (g->checking)
-                break;
-        }
-        return 0;
-    }
-    if (op == IF) {
-        need(a, 3);
-        W cond = eval(a, env);
-        a = a->next;
-        if (g->checking) {
-            eval(a, env);
-            cond = 0;
-        }
-        return eval(cond ? a : a->next, env);
-    }
-    if (op < ADD || op > SAR) {
-        Fn *f = (Fn *)n->val;
-        if (!f) {
-            f = find(op);
-            if (!f)
-                fail(ERR_UNKNOWN_FUNCTION);
-            n->val = (W)f;
-        }
-        return call(f, a, env, 0);
-    }
-    need(a, arity[op - ADD]);
-    W x = a ? eval(a, env) : 0, y = a && a->next ? eval(a->next, env) : 0;
-    if (g->checking)
-        return 0;
-    g->at = n->line;
+static __attribute__((noinline)) W builtin(unsigned op, W x, W y) {
     switch (op) {
     case ADD:
         return x + y;
@@ -620,11 +405,9 @@ static W eval(Node *n, Bind *env) {
         return y;
     case OFFSET:
         return x + 8 * y;
-    case ARGC:
-        return g->argc;
     case ARGV:
-        if (x >= (W)g->argc)
-            fail(ERR_ARGUMENT_INDEX_OUT_OF_BOUNDS);
+        if (x >= g->argc)
+            fail(": argument index out of bounds\n");
         return (W)g->argv[x];
     case BYTE:
         return *(Byte *)(x + y);
@@ -634,7 +417,7 @@ static W eval(Node *n, Bind *env) {
         return x * y;
     case DIV:
         if (!y)
-            fail(ERR_DIVISION_BY_ZERO);
+            fail(": division by zero\n");
         return x / y;
     case AND:
         return x & y;
@@ -650,22 +433,140 @@ static W eval(Node *n, Bind *env) {
         return (int64_t)x >> (y & 63);
     }
 }
+static W eval(Node *n);
+static void need(Node *n, size_t k) {
+    if (count(n) != k)
+        invalid();
+}
+static W body(Node *n) {
+    Bind *saved = g->env;
+    W v = 0;
+    for (; n; n = n->next) {
+        g->line = n->line;
+        Node *head = n->child;
+        if (head && head->tag == LET) {
+            Node *a = head->next;
+            need(a, 2);
+            v = eval(a->next);
+            g->env = binding(g->env, a, __builtin_alloca(sizeof(Bind)));
+            g->env->val = v;
+        } else if (head && head->tag == DEFER) {
+            Node *a = head->next;
+            need(a, 1);
+            // The suffix has its own scope. Cleanup sees the original bindings.
+            v = body(n->next);
+            eval(a);
+            break;
+        } else
+            v = eval(n);
+    }
+    g->env = saved;
+    return v;
+}
+static W call(Node *f, Node *args) {
+    // Build a new scope while arguments still evaluate in the caller.
+    // Checking a declaration supplies no arguments and never runs native code.
+    Bind *env = 0;
+    W regs[6] = {0};
+    int i = 0;
+    for (Node *p = f->child; p; p = p->next) {
+        env = binding(env, p, __builtin_alloca(sizeof(Bind)));
+        W v = 0;
+        if (args) {
+            v = eval(args);
+            args = args->next;
+        }
+        env->val = v;
+        if (f->code)
+            regs[i++] = v;
+    }
+    if (++g->depth > 512)
+        fail(": depth limit exceeded\n");
+    W v = 0;
+    if (!f->code) {
+        Bind *saved = g->env;
+        g->env = env;
+        v = body(f->next);
+        g->env = saved;
+    } else if (!g->checking)
+        v = f->code(regs[0], regs[1], regs[2], regs[3], regs[4], regs[5]);
+    --g->depth;
+    return v;
+}
+static W eval(Node *n) {
+    g->line = n->line;
+    if (n->tag == NUM || n->tag == STR)
+        return n->val;
+    if (n->tag)
+        return binding(g->env, n, 0)->val;
+    Node *h = n->child;
+    if (!h || h->tag < ADD)
+        invalid();
+    W op = h->tag;
+    Node *a = h->next;
+    if (op == SET) {
+        need(a, 2);
+        Bind *b = binding(g->env, a, 0);
+        return b->val = eval(a->next);
+    }
+    if (op == DO) {
+        if (!a)
+            invalid();
+        return body(a);
+    }
+    if (op == WHILE) {
+        if (!a || !a->next)
+            invalid();
+        while (eval(a) || g->checking) {
+            body(a->next);
+            if (g->checking)
+                break;
+        }
+        return 0;
+    }
+    // Check each declaration separately. At a call site, check every argument
+    // (including both arms of an if) without following a recursive call.
+    if (op > IF) {
+        if (op <= DO || !((Name *)op)->fn)
+            invalid();
+        Node *f = ((Name *)op)->fn;
+        if (!g->checking)
+            return call(f, a);
+        need(a, count(f->child));
+    } else {
+        // Two arguments through SAR, then load/argv, argc and if.
+        need(a, op < LOAD ? 2 : op == IF ? 3 : op != ARGC);
+    }
+    if (g->checking) {
+        for (; a; a = a->next)
+            eval(a);
+        return 0;
+    }
+    if (op == ARGC)
+        return g->argc;
+    W x = eval(a);
+    a = a->next;
+    if (op == IF)
+        return eval(x ? a : a->next);
+    W y = a ? eval(a) : 0;
+    g->line = n->line;
+    return builtin(op, x, y);
+}
 void run(int argc, char **argv) {
-    struct state st = {0};
-    g = &st;
+    g = map(sizeof *g);
     g->line = 1;
-    char **original_argv = argv;
-    int fd = 0;
-    if (argc > 1) {
+    int file = argc > 1;
+    long fd = 0;
+    if (file) {
         ++argv;
         --argc;
         fd = open_input(*argv);
         if (fd < 0)
-            fail(ERR_SOURCE_I_O_FAILED);
+            die("zero: I/O error\n");
     }
     g->argc = argc;
     g->argv = argv;
-    size_t n = 0, cap = 4096;
+    size_t n = 1, cap = 4096; // reserve a separator before the first token
     Byte *src = map(cap);
     for (;;) {
         if (n == cap) {
@@ -676,28 +577,29 @@ void run(int argc, char **argv) {
         if (k == -4)
             continue;
         if (k < 0)
-            fail(ERR_SOURCE_I_O_FAILED);
+            die("zero: I/O error\n");
         if (!k)
             break;
         n += k;
     }
-    if (argv != original_argv)
+    if (file)
         sys1(NR_close, fd);
-    g->p = src;
+    g->p = src + 1;
     g->end = src + n;
-    int c;
-    while ((c = peek()))
-        declare(parse(c, 1));
+    Node *node;
+    while ((node = parse(0)))
+        declare(node);
     protect(src, cap, 1);
+    Node *f = ((Name *)symbol("main"))->fn;
+    if (!f || f->child)
+        invalid();
     g->checking = 1;
-    for (Fn *f = g->fns; f; f = f->next)
-        call(f, 0, 0, 1);
-    g->at = 0;
+    for (Name *s = g->names; s; s = s->next)
+        if (s->fn) {
+            g->line = s->fn->line;
+            call(s->fn, 0);
+        }
     g->checking = 0;
-    Fn *f = find(MAIN);
-    if (!f || f->params)
-        fail(ERR_EXPECTED_MAIN_FUNCTION);
-    dec(1, call(f, 0, 0, 0));
-    text(1, "\n");
+    dec(1, call(f, 0));
     quit(0);
 }
