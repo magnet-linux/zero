@@ -23,6 +23,7 @@ let
       ../../cc/tests/abi-main-arm64.c
       ../../cc/tests/abi-arm64.c
       ../../cc/tests/arm64-musl.sh
+      ../../cc/tests/call-slots.c
       ../../cc/tests/freestanding.c
     ];
   };

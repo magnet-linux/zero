@@ -18,6 +18,7 @@
 (defun sys_exit (code) (system3 60 code 0 0))
 (defun sys_write (fd p len) (system3 1 fd p len))
 (defun sys_read (fd p len) (system3 0 fd p len))
+(defun sys_seek (fd off whence) (system3 8 fd off whence))
 (defun sys_close (fd) (system3 3 fd 0 0))
 (defun sys_getpid () (system3 39 0 0 0))
 (defun sys_rename (src dst) (system3 82 src dst 0))

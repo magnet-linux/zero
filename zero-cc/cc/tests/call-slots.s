@@ -15,8 +15,9 @@ _start:
     syscall
 
 zero_slots:
-    # Inspect the entire register and stack slots for the two zero arguments.
+    # Inspect the entire register and stack slots for the zero arguments.
     mov rax,[rsp+8]
+    or rax,[rsp+24]
     or rax,rsi
     setne al
     movzx eax,al

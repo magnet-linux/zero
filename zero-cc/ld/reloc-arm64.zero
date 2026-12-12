@@ -2,6 +2,7 @@
 ; independently of the kernel's page size.
 (defun machine_id () 183)
 (defun page_size () 65536)
+(defun layout_got (c pos) pos)
 (defun is_got (typ) 0)
 (defun reloc_width (t)
   (if (or (= t 257) (= t 260)) 8

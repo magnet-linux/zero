@@ -45,5 +45,11 @@ int answer(void)
     if (opcode(~3U) != 4 || opcode(~2U) != 4 || opcode(~1U) != 4 || opcode(~4U)) return 2;
     if (signed_range(-4) || !signed_range(-3) || !signed_range(-2) ||
         !signed_range(-1) || signed_range(0)) return 3;
+    unsigned n = 1;
+    if ((unsigned long)-n != 0xffffffffUL || (unsigned long)~n != 0xfffffffeUL)
+        return 4;
+    double _Complex z = 2.0i;
+    if (!(_Bool)z || (_Bool)-0.0 || !(n || ++n) || n != 1)
+        return 5;
     return evaluate(2, points) + opcode(~0U);
 }

@@ -11,7 +11,8 @@
   n)
 (defun assignment (c)
   (let n (conditional c)) (let op (text_of (cur c)))
-  (if (or (equal op "=") (if (< 1 (length op)) (= (byte op (- (length op) 1)) 61) 0))
+  (let len (length op))
+  (if (if len (= (byte op (- len 1)) '=') 0)
     (assign_node c n (text_of (pop_t c))) n))
 (defun assign_node (c n op) (ast c op (field n 1) n (assignment c)))
 (defun conditional (c)
@@ -22,13 +23,18 @@
   (let n (ast c "?:" (conditional_type c (field a 1) (field b 1)) test a)) (put n 4 b) n)
 (defun shift_operator (op) (or (equal op "<<") (equal op ">>")))
 (defun prec (op)
-  (if (equal op "||") 1 (if (equal op "&&") 2
-  (if (equal op "|") 3 (if (equal op "^") 4 (if (equal op "&") 5
-  (if (or (equal op "==") (equal op "!=")) 6
-  (if (or (equal op "<") (or (equal op ">") (or (equal op "<=") (equal op ">=")))) 7
-  (if (shift_operator op) 8
-  (if (or (equal op "+") (equal op "-")) 9
-  (if (or (equal op "*") (or (equal op "/") (equal op "%"))) 10 0)))))))))))
+  (let a (byte op 0))
+  (if (if a (byte op 1) 0)
+    (if (byte op 2) 0
+      (if (equal op "||") 1 (if (equal op "&&") 2
+      (if (or (equal op "==") (equal op "!=")) 6
+      (if (or (equal op "<=") (equal op ">=")) 7 (if (shift_operator op) 8 0))))))
+    (if (= a '|') 3 (if (= a '^') 4 (if (= a '&') 5
+    (if (or (= a '<') (= a '>')) 7
+    (if (or (= a '+') (= a '-')) 9
+    (if (or (= a '*') (or (= a '/') (= a '%'))) 10 0))))))))
+(defun comparison_op (op)
+  (let level (prec op)) (or (= level 6) (= level 7)))
 (defun binary_expr (c min)
   (let n (unary c)) (let level (prec (text_of (cur c))))
   (while (< (- min 1) level)
@@ -54,7 +60,7 @@
   (let ta (field a 1)) (let tb (field b 1))
   (let ty (arithmetic_type c ta tb))
   (if (< (field ty 1) 4) (set ty (integer_type c 4 0)) 0)
-  (if (< (prec op) 8) (if (or (equal op "&") (or (equal op "|") (equal op "^"))) 0 (set ty (integer_type c 4 0))) 0)
+  (if (or (comparison_op op) (or (equal op "&&") (equal op "||"))) (set ty (integer_type c 4 0)) 0)
   (if (or (equal op "+") (equal op "-")) (additive c op a b ty) (ast c op ty a b)))
 (defun additive (c op a b ty)
   (let ta (field a 1)) (let tb (field b 1))
@@ -105,9 +111,9 @@
   (ast c "deref" (field t 3) n 0))
 (defun primary_expr (c)
   (let t (pop_t c)) (let s (text_of t)) (let ch (byte s 0))
-  (if (starts_with s "L'") (lit c (decode_char (+ s 1)) (integer_type c 4 0))
+  (if (starts_with s "L'") (lit c (decode_char c (+ s 1)) (integer_type c 4 0))
   (if (or (isdigit ch) (= ch 46)) (parse_number c t)
-    (if (= ch 39) (lit c (decode_char s) (integer_type c 4 0))
+    (if (= ch 39) (lit c (decode_char c s) (integer_type c 4 0))
     (if (string_width s) (string_literal c s)
     (if (letter ch) (named_expr c t) (diagnostic t "expected expression")))))))
 (defun named_expr (c t)
@@ -115,7 +121,7 @@
   (if (starts_with name "__builtin_va_") (variadic_expr c t)
     (if (equal name "__builtin_alloca") (alloca_expr c)
     (if (or (equal name "__func__") (equal name "__FUNCTION__"))
-      (string_literal c (file_string (field (field c 26) 6))) (ordinary_name c t)))))
+      (string_literal c (file_string c (field (field c 26) 6))) (ordinary_name c t)))))
 (defun ordinary_name (c t)
   (let s (find_symbol c (text_of t)))
   (if s 0 (if (at c "(") (set s (implicit_function c (text_of t))) (diagnostic t "undeclared identifier")))
@@ -168,9 +174,8 @@
     (if (= (and k 192) 128) 0 (die "cc: invalid UTF-8 literal"))
     (store cursor (+ (load cursor) 1)) (set v (+ (shl v 6) (and k 63))) (set count (- count 1)))
   v)
-(defun decode_char (s)
-  (let cursor (alloc 1))
-  (defer (free cursor))
+(defun decode_char (c s)
+  (let cursor (rec c 1))
   (store cursor (+ s 1)) (let v 0)
   (while (= 0 (= (byte (load cursor) 0) 39))
     (set v (or (shl v 8) (read_unit cursor 0))))
@@ -180,7 +185,7 @@
   (while (string_width (text_of t))
     (set width (maxval width (string_width (text_of t)))) (set t (load t))) width)
 (defun literal_bytes (c s width)
-  (let b (buffer)) (let cursor (rec c 1))
+  (let b (spelling_buffer c)) (let cursor (rec c 1))
   (while s
     (store cursor (+ s (if (= (string_width s) 4) 2 1)))
     (while (= 0 (= (byte (load cursor) 0) 34))
@@ -188,8 +193,8 @@
     (set s (if (string_width (text_of (cur c))) (text_of (pop_t c)) 0)))
   (little b 0 width) b)
 (defun string_literal (c s)
-  (let width (literal_width c s)) (let bytes (literal_bytes c s width))
   (let b (field c 10)) (let name (label_name c ".LC"))
+  (let width (literal_width c s)) (let bytes (literal_bytes c s width))
   (emit b ".section .rodata\n.balign ") (number b width) (emit b "\n") (emit b name) (emit b ":\n.byte ")
   (let i 0)
   (while (< i (size bytes))

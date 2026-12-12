@@ -56,13 +56,36 @@ SECOND(0,
 #undef VALUE
 #define VALUE 23
 SECOND(0, VALUE)
+#define VALUEtail 82
+#define USE(x) #x x x##tail x
+USE(VALUE)
+#define PASTE(a,b) a##b
+PASTE(,VALUE) PASTE(VALUE,) PASTE(,)
+#define REPEAT(x) x x
+REPEAT(REPEAT(VALUE))
+#define SELF SELF
+SELF
+#define JOIN(a,b) a b
+#define EXPAND_STRING(x) STRING(x)
+EXPAND_STRING(JOIN(a,b)) EXPAND_STRING(JOIN(a, b))
+#define WRAP(x) (x)
+EXPAND_STRING(WRAP( a))
+#define SPL\
+ICED 42
+#line 90 "sample.c"
+SPLICED __LINE__ __FILE__
 EOF
 cat > "$work/expected" <<'EOF'
-"a b" "a b+c" "a b" "a b" "OBJECT" ( x ) ( 40 + 2 ) 17 23
+"a b" "a b+c" "a b" "a b" "OBJECT" ( x ) ( 40 + 2 ) 17 23 "VALUE" 23 82 23 23 23 23 23 23 23 SELF "a b" "a b" "(a)" 42 90 "sample.c"
 EOF
 cat > "$work/bad-va.c" <<'EOF'
 void variadic(int n, ...) {}
 void fixed(int n) { __builtin_va_list ap; __builtin_va_start(ap, n); }
+EOF
+cat > "$work/relative.c" <<'EOF'
+#line 10 "elsewhere/other.c"
+#include "first.h"
+FIRST __LINE__ __FILE__
 EOF
 
 check_frontend() {
@@ -81,6 +104,8 @@ check_frontend() {
     actual=$(tr '\n' ' ' < "$work/preprocessed" | sed 's/^ *//;s/ *$//')
     test "$actual" = "$(cat "$work/expected")"
     grep -Fqx "test.o: $work/comments.c $work/first.h $work/second.h" "$work/test.d"
+    "$@" -E "$work/relative.c" -o "$work/relative.i"
+    grep -Fxq '40 11 "elsewhere/other.c"' "$work/relative.i"
 
     if "$@" -S "$work/bad-va.c" -o "$work/bad-va.s" 2>"$work/diagnostic"; then exit 1; fi
     grep -q 'va_start in non-variadic function' "$work/diagnostic"

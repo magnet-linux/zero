@@ -162,7 +162,7 @@
   (let r (rec c 2)) (put r 1 (if (field s 6) (field s 6) (field s 1))) r)
 (defun compound_literal (c ty)
   (let initial (init_list c ty))
-  (if (field c 18) (local_literal c ty initial) (global_literal c ty initial)))
+  (if (field c 26) (local_literal c ty initial) (global_literal c ty initial)))
 (defun local_literal (c ty initial)
   (let s (add_local c "" ty)) (let n (ast c "literal" ty 0 0))
   (put n 3 initial) (put n 4 s) (postfix c n))

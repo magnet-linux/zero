@@ -112,6 +112,33 @@ status=0
 ./freestanding || status=$?
 test "$status" = 42
 
+# Poison the frame to expose stale upper bytes in integer argument slots.
+cat > slots.s <<'ASM'
+.global _start
+.global zero_slots
+.text
+_start:
+  mov x9,sp
+  mov x10,#256
+  sub x11,xzr,x10
+1: stp x11,x11,[sp,#-16]!
+  subs x10,x10,#1
+  b.ne 1b
+  mov sp,x9
+  bl answer
+  mov x8,#93
+  svc #0
+zero_slots:
+  ldr x0,[sp]
+  orr x0,x0,x1
+  orr x0,x0,x6
+  cmp x0,#0
+  cset w0,ne
+  ret
+ASM
+"$cc" -nostdlib slots.s "$tests/call-slots.c" -o slots
+./slots
+
 for compiler in "$cc" gcc; do
     partner=gcc
     if [ "$compiler" = gcc ]; then partner=$cc; fi
